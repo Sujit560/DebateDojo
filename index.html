@@ -1,0 +1,1782 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DebateDojo — AI Debate Sparring Partner</title>
+<meta name="description" content="Pick a topic, pick a side, spar with an AI judge. Live scoring on logic, evidence, clarity and persuasion, a fallacy detector, and a final verdict card.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%234F46E5'/%3E%3Ctext x='32' y='42' font-family='monospace' font-size='30' font-weight='bold' fill='white' text-anchor='middle'%3EDD%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#F7F5EF;
+  --ink:#141413;
+  --card:#FFFFFF;
+  --muted:#6E6C64;
+  --accent:#4F46E5;
+  --accent-soft:#EEEDFC;
+  --lime:#D8F34E;
+  --amber:#FFC53D;
+  --red:#F04438;
+  --green:#129B5B;
+  --radius:14px;
+  --shadow:5px 5px 0 var(--ink);
+  --shadow-sm:3px 3px 0 var(--ink);
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--font);
+  background:var(--paper);
+  color:var(--ink);
+  line-height:1.55;
+  padding-bottom:110px;
+  overflow-x:hidden;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:radial-gradient(rgba(20,20,19,.11) 1px,transparent 1.3px);
+  background-size:22px 22px;
+}
+#cursorGlow{
+  position:fixed;width:560px;height:560px;border-radius:50%;z-index:0;pointer-events:none;
+  background:radial-gradient(circle,rgba(79,70,229,.09),transparent 62%);
+  transform:translate(-50%,-50%);left:-600px;top:-600px;
+}
+main,header.topbar,.dock{position:relative;z-index:2}
+::selection{background:var(--lime);color:var(--ink)}
+h1,h2,h3{line-height:1.15;letter-spacing:-.01em}
+button{font-family:inherit}
+a{color:var(--accent)}
+
+/* ---------- top bar + progress ---------- */
+.progress{position:fixed;top:0;left:0;height:4px;background:var(--accent);z-index:90;width:0%}
+header.topbar{
+  position:sticky;top:0;z-index:80;
+  background:rgba(247,245,239,.86);backdrop-filter:blur(8px);
+  border-bottom:2px solid var(--ink);
+}
+.topbar-inner{max-width:1120px;margin:0 auto;padding:10px clamp(14px,4vw,28px);display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.05rem;letter-spacing:-.01em}
+.logo-mark{
+  width:34px;height:34px;border:2px solid var(--ink);border-radius:9px;background:var(--accent);
+  color:#fff;display:grid;place-items:center;font:800 13px var(--mono);box-shadow:2px 2px 0 var(--ink);
+}
+.logo-sub{font:600 10px var(--mono);letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);display:block}
+.topbar-spacer{flex:1}
+.topbar-right{display:flex;align-items:center;gap:8px}
+.chip-live{
+  font:600 10px var(--mono);letter-spacing:1.4px;text-transform:uppercase;
+  border:2px solid var(--ink);border-radius:999px;padding:5px 10px;background:var(--lime);
+  box-shadow:2px 2px 0 var(--ink);
+}
+
+/* ---------- buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);
+  font-weight:700;font-size:.92rem;padding:11px 18px;box-shadow:var(--shadow-sm);
+  transition:transform .12s ease,box-shadow .12s ease,background .12s ease;
+}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--ink)}
+.btn:disabled{opacity:.45;box-shadow:2px 2px 0 rgba(20,20,19,.4);transform:none;cursor:not-allowed}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.dark{background:var(--ink);color:#fff}
+.btn.lime{background:var(--lime)}
+.btn.big{font-size:1.02rem;padding:14px 26px;box-shadow:var(--shadow)}
+.btn.pulse{animation:pulse 1.6s ease infinite}
+@keyframes pulse{0%,100%{box-shadow:var(--shadow)}50%{box-shadow:var(--shadow),0 0 0 5px rgba(216,243,78,.55)}}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1120px;margin:0 auto;padding:0 clamp(14px,4vw,28px)}
+section.block{padding:clamp(44px,7vw,78px) 0;border-top:2px dashed rgba(20,20,19,.22);scroll-margin-top:58px}
+section.block:first-of-type{border-top:none}
+.kicker{font:700 11px var(--mono);letter-spacing:2.2px;text-transform:uppercase;color:var(--accent);display:inline-flex;align-items:center;gap:8px}
+.kicker::before{content:"";width:22px;height:3px;background:var(--accent);border-radius:2px}
+h2.title{font-size:clamp(1.55rem,4.5vw,2.3rem);font-weight:800;margin:10px 0 6px}
+.lede{color:var(--muted);max-width:640px;font-size:.98rem}
+.section-head{margin-bottom:26px}
+
+/* ---------- hero ---------- */
+.hero{padding:clamp(40px,7vw,80px) 0 clamp(34px,6vw,60px)}
+.hero h1{font-size:clamp(2.1rem,7.2vw,4rem);font-weight:800;max-width:820px;margin-top:14px}
+.hero h1 .mark{background:linear-gradient(0deg,var(--lime) 0 42%,transparent 42%);padding:0 .12em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.hero .lede{margin-top:16px;font-size:clamp(.98rem,2.4vw,1.12rem);max-width:680px}
+.aud-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.aud-chip{
+  font:600 11px var(--mono);letter-spacing:1.1px;text-transform:uppercase;
+  border:2px solid var(--ink);background:var(--card);border-radius:999px;padding:7px 13px;box-shadow:2px 2px 0 var(--ink);
+}
+.aud-chip.hot{background:var(--lime)}
+.hero-stats{display:flex;flex-wrap:wrap;gap:14px;margin-top:30px}
+.stat{border:2px solid var(--ink);background:var(--card);border-radius:12px;padding:10px 16px;box-shadow:var(--shadow-sm)}
+.stat b{display:block;font:800 1.25rem var(--mono)}
+.stat span{font:600 10px var(--mono);letter-spacing:1.3px;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- cards ---------- */
+.card{background:var(--card);border:2px solid var(--ink);border-radius:var(--radius);box-shadow:var(--shadow)}
+.card-pad{padding:clamp(16px,3vw,26px)}
+
+/* ---------- setup ---------- */
+.setup-grid{display:grid;grid-template-columns:1.12fr .88fr;gap:26px;align-items:start}
+@media (max-width:920px){.setup-grid{grid-template-columns:1fr}}
+.setup-label{font:700 11px var(--mono);letter-spacing:1.8px;text-transform:uppercase;color:var(--muted);margin:0 0 10px;display:flex;gap:8px;align-items:baseline}
+.setup-label .num{color:var(--accent)}
+.setup-step{margin-bottom:22px}
+.topic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px}
+.topic-card input{position:absolute;opacity:0;pointer-events:none}
+.topic-card{
+  position:relative;display:block;border:2px solid var(--ink);border-radius:12px;background:var(--card);
+  padding:12px 13px;box-shadow:var(--shadow-sm);transition:transform .12s,box-shadow .12s,background .12s;
+}
+.topic-card:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.topic-card .t-cat{font:700 9.5px var(--mono);letter-spacing:1.3px;text-transform:uppercase;color:var(--muted)}
+.topic-card .t-txt{font-weight:700;font-size:.92rem;margin-top:4px;line-height:1.3}
+.topic-card.selected{background:var(--lime);transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--ink)}
+.topic-card.selected .t-cat{color:var(--ink)}
+.topic-extra{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.input{
+  border:2px solid var(--ink);border-radius:12px;background:var(--card);padding:11px 14px;
+  font-family:var(--font);font-size:.94rem;width:100%;
+}
+.input:focus{outline:3px solid var(--accent);outline-offset:1px}
+.custom-wrap{flex:1;min-width:220px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg .topic-card{text-align:center}
+.seg .t-side{font-weight:800;font-size:1rem}
+.seg .t-hint{font:500 11.5px var(--font);color:var(--muted);margin-top:2px}
+.topic-card.selected .t-hint{color:var(--ink)}
+.diff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:560px){.diff-grid{grid-template-columns:1fr}}
+.diff-card .t-txt{font-size:.95rem}
+.diff-card .t-desc{font-size:.8rem;color:var(--muted);margin-top:3px;line-height:1.35}
+.topic-card.selected .t-desc{color:var(--ink)}
+.level{font:700 9px var(--mono);letter-spacing:1.2px;text-transform:uppercase;display:inline-block;border:1.5px solid var(--ink);border-radius:6px;padding:2px 6px;margin-top:7px}
+.level.l1{background:var(--accent-soft)}.level.l2{background:var(--amber)}.level.l3{background:var(--red);color:#fff}
+.start-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:4px}
+.setup-hint{font:600 11.5px var(--mono);color:var(--muted);letter-spacing:.4px}
+
+/* ---------- arena ---------- */
+.arena-head{
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  border-bottom:2px solid var(--ink);padding:14px clamp(14px,3vw,22px);background:var(--accent-soft);
+  border-radius:var(--radius) var(--radius) 0 0;
+}
+.arena-chip{font:700 10.5px var(--mono);letter-spacing:1.1px;text-transform:uppercase;border:2px solid var(--ink);border-radius:999px;background:#fff;padding:6px 11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arena-chip.dark{background:var(--ink);color:#fff}
+.turn-lbl{margin-left:auto;font:700 11px var(--mono);letter-spacing:1.3px;text-transform:uppercase;color:var(--accent)}
+.transcript{
+  min-height:300px;max-height:520px;overflow-y:auto;padding:clamp(14px,3vw,22px);
+  display:flex;flex-direction:column;gap:14px;background:
+  repeating-linear-gradient(0deg,transparent 0 30px,rgba(20,20,19,.035) 30px 31px);
+}
+.msg{max-width:min(660px,94%);border:2px solid var(--ink);border-radius:14px;background:#fff;box-shadow:var(--shadow-sm);padding:11px 14px;animation:msgIn .3s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.msg.user{align-self:flex-end;background:var(--accent);color:#fff}
+.msg.user .who{color:rgba(255,255,255,.75)}
+.msg .who{font:800 9.5px var(--mono);letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.msg .txt{font-size:.95rem}
+.msg.trap{border-color:var(--red);box-shadow:3px 3px 0 var(--red)}
+.msg.trap .who{color:var(--red)}
+.referee{
+  align-self:center;max-width:min(680px,96%);border:2px dashed var(--ink);border-radius:12px;
+  background:rgba(255,197,61,.2);padding:9px 14px;font-size:.87rem;animation:msgIn .3s ease;
+}
+.referee b{font:800 10px var(--mono);letter-spacing:1.4px;text-transform:uppercase;background:var(--amber);border:2px solid var(--ink);border-radius:7px;padding:2px 7px;margin-right:6px}
+.fallacy-tag{
+  margin-top:9px;border:2px solid var(--ink);background:var(--amber);color:var(--ink);
+  border-radius:10px;padding:8px 11px;font-size:.82rem;animation:msgIn .35s ease;
+}
+.fallacy-tag .f-name{font:800 10px var(--mono);letter-spacing:1.4px;text-transform:uppercase;display:inline-block;border:1.5px solid var(--ink);background:#fff;border-radius:6px;padding:1px 6px;margin-right:6px}
+.msg.user .fallacy-tag{color:var(--ink)}
+.fallacy-tag .f-exp{display:block;margin-top:5px;font-style:italic;color:#4d3800}
+.typing{align-self:flex-start;display:none;gap:6px;align-items:center;border:2px solid var(--ink);border-radius:14px;background:#fff;padding:12px 16px;box-shadow:var(--shadow-sm)}
+.typing.on{display:inline-flex}
+.typing span{width:7px;height:7px;border-radius:50%;background:var(--ink);animation:blink 1.2s infinite}
+.typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.coach-note{
+  margin:0 clamp(14px,3vw,22px) 8px;font:600 12px var(--mono);color:var(--muted);
+  border-left:4px solid var(--lime);padding:6px 0 6px 12px;display:none;animation:msgIn .3s ease;
+}
+.coach-note.on{display:block}
+.coach-note b{color:var(--green)}
+.coach-note .neg{color:var(--red)}
+.composer{border-top:2px solid var(--ink);padding:clamp(14px,3vw,20px);background:#fff;border-radius:0 0 var(--radius) var(--radius)}
+.composer textarea{width:100%;min-height:96px;resize:vertical}
+.composer-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.word-count{font:700 11px var(--mono);letter-spacing:1px;color:var(--muted)}
+.word-count.bad{color:var(--red)}
+.composer-actions{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto}
+.scaffold-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.scaffold{
+  font:600 11px var(--mono);letter-spacing:.5px;border:2px solid var(--ink);border-radius:999px;
+  background:var(--paper);padding:5px 11px;transition:background .12s,transform .12s;
+}
+.scaffold:hover{background:var(--lime);transform:translate(-1px,-1px)}
+.locked-overlay{
+  padding:38px 20px;text-align:center;color:var(--muted);font-weight:600;
+}
+.locked-overlay .big{font:800 13px var(--mono);letter-spacing:1.8px;text-transform:uppercase;margin-bottom:6px;color:var(--ink)}
+
+/* ---------- scoreboard ---------- */
+.score-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:stretch}
+@media (max-width:600px){.score-grid{grid-template-columns:1fr}}
+.score-card{display:flex;flex-direction:column}
+.score-card .sc-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
+.score-card .sc-name{font-weight:800;font-size:1.05rem}
+.score-card .sc-tag{font:700 9.5px var(--mono);letter-spacing:1.3px;text-transform:uppercase;color:var(--muted)}
+.total{font:800 clamp(2.4rem,7vw,3.2rem)/1 var(--mono);letter-spacing:-.02em}
+.total small{font:700 11px var(--mono);letter-spacing:1.5px;color:var(--muted)}
+.metric{margin-top:13px}
+.metric .m-row{display:flex;justify-content:space-between;align-items:baseline;font:700 10.5px var(--mono);letter-spacing:1.3px;text-transform:uppercase}
+.metric .m-row .m-val{font-weight:800}
+.delta{font:800 10px var(--mono);border-radius:6px;padding:1px 6px;margin-left:8px;display:inline-block;opacity:0;transition:opacity .3s}
+.delta.up{background:rgba(18,155,91,.14);color:var(--green);opacity:1}
+.delta.down{background:rgba(240,68,56,.13);color:var(--red);opacity:1}
+.track{height:15px;border:2px solid var(--ink);background:#fff;border-radius:9px;overflow:hidden;margin-top:6px}
+.fill{height:100%;width:0%;background:var(--accent);transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.score-card.judge .fill{background:var(--ink)}
+.score-card.judge .sc-name .jd{color:var(--ink)}
+.legend{margin-top:20px;font-size:.86rem;color:var(--muted);border:2px dashed rgba(20,20,19,.3);border-radius:12px;padding:12px 16px;background:rgba(255,255,255,.6)}
+.legend b{color:var(--ink)}
+
+/* ---------- verdict ---------- */
+.verdict-empty{text-align:center;padding:30px 16px}
+.verdict-card{max-width:760px;margin:0 auto;text-align:center;overflow:hidden}
+.stamp{
+  display:inline-block;margin-top:4px;border:3px solid var(--ink);border-radius:12px;
+  background:var(--lime);padding:10px 22px;font:800 clamp(1.2rem,4.5vw,1.8rem) var(--mono);
+  letter-spacing:2px;text-transform:uppercase;transform:rotate(-1.5deg);
+  box-shadow:var(--shadow-sm);animation:stampIn .5s cubic-bezier(.2,1.4,.4,1)}
+.stamp.lost{background:var(--amber)}
+.stamp.draw{background:var(--accent-soft)}
+@keyframes stampIn{from{transform:scale(1.7) rotate(-9deg);opacity:0}to{transform:scale(1) rotate(-1.5deg);opacity:1}}
+.v-totals{display:flex;justify-content:center;gap:26px;margin:16px 0 6px;font:800 1.15rem var(--mono)}
+.v-totals .vs{color:var(--muted);font-size:.9rem;align-self:center}
+.v-blocks{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left;margin-top:14px}
+@media (max-width:640px){.v-blocks{grid-template-columns:1fr}}
+.v-block{border:2px solid var(--ink);border-radius:12px;padding:12px 14px;background:var(--paper)}
+.v-block.win{background:rgba(216,243,78,.35)}
+.v-block.lose{background:rgba(240,68,56,.08)}
+.v-block .vb-t{font:800 10px var(--mono);letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.v-block .vb-q{font-size:.9rem;font-weight:600;font-style:italic}
+.v-block .vb-w{font-size:.8rem;color:var(--muted);margin-top:6px}
+.v-tips{text-align:left;border-top:2px dashed rgba(20,20,19,.3);margin-top:16px;padding-top:14px}
+.v-tips .vt-t{font:800 11px var(--mono);letter-spacing:1.6px;text-transform:uppercase;margin-bottom:10px}
+.tip{display:flex;gap:10px;margin-bottom:10px;font-size:.92rem}
+.tip .tip-n{flex:none;width:24px;height:24px;border:2px solid var(--ink);border-radius:8px;background:var(--lime);display:grid;place-items:center;font:800 12px var(--mono)}
+.v-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+
+/* ---------- dock nav ---------- */
+.dock{
+  position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:85;
+  display:flex;gap:4px;align-items:center;padding:6px;max-width:calc(100vw - 14px);
+  background:#fff;border:2px solid var(--ink);border-radius:999px;box-shadow:var(--shadow);
+}
+.dock button{
+  border:2px solid transparent;border-radius:999px;background:transparent;color:var(--ink);
+  font:700 10.5px var(--mono);letter-spacing:1.2px;text-transform:uppercase;
+  padding:8px 13px;display:inline-flex;align-items:center;gap:7px;transition:background .15s,color .15s;
+}
+.dock button .d-num{font-size:9px;color:var(--muted);border:1.5px solid currentColor;border-radius:50%;width:16px;height:16px;display:grid;place-items:center}
+.dock button:hover{background:var(--paper)}
+.dock button.active{background:var(--lime);border-color:var(--ink)}
+.dock button.flash{animation:flash 1.1s ease}
+@keyframes flash{0%{background:var(--amber)}100%{background:transparent}}
+.dock button.active.flash{animation:none}
+@media (max-width:460px){
+  .dock button{padding:8px 9px;letter-spacing:.6px}
+  .dock button .d-num{display:none}
+  .dock button span.lbl{font-size:9.5px}
+}
+
+/* ---------- footer ---------- */
+footer{border-top:2px solid var(--ink);margin-top:40px;background:#fff}
+.foot-inner{max-width:1120px;margin:0 auto;padding:26px clamp(14px,4vw,28px);font-size:.85rem;color:var(--muted)}
+.foot-inner b{color:var(--ink)}
+details.blueprint{border:2px solid var(--ink);border-radius:12px;background:var(--paper);margin-top:14px;box-shadow:var(--shadow-sm)}
+details.blueprint summary{cursor:pointer;font:800 11px var(--mono);letter-spacing:1.5px;text-transform:uppercase;padding:12px 16px;color:var(--ink)}
+details.blueprint .bp-body{padding:0 16px 16px;font-size:.84rem}
+details.blueprint .bp-body code{font-family:var(--mono);font-size:.78rem;background:var(--accent-soft);border-radius:5px;padding:1px 5px}
+.bp-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px}
+@media (max-width:640px){.bp-cols{grid-template-columns:1fr}}
+.bp-cols ul{margin:6px 0 0 18px}
+
+/* ---------- custom cursor ---------- */
+#cursorDot,#cursorRing{position:fixed;left:0;top:0;pointer-events:none;z-index:120;opacity:0}
+#cursorDot{width:8px;height:8px;background:var(--ink);border-radius:50%}
+#cursorRing{width:32px;height:32px;border:2px solid var(--ink);border-radius:50%;transition:width .16s,height .16s,background-color .16s,border-color .16s}
+html.custom-cursor #cursorDot,html.custom-cursor #cursorRing{opacity:1}
+html.custom-cursor,html.custom-cursor a,html.custom-cursor button,html.custom-cursor label,html.custom-cursor summary,html.custom-cursor .scaffold{cursor:none}
+html.custom-cursor input,html.custom-cursor textarea{cursor:text}
+#cursorRing.hot{width:48px;height:48px;background:rgba(216,243,78,.4)}
+#cursorRing.press{transform:scale(.72)}
+@media (pointer:coarse){#cursorDot,#cursorRing,#cursorGlow{display:none}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+  html{scroll-behavior:auto}
+}
+@media (max-width:520px){
+  .chip-live{display:none}
+  #voiceBtn{font-size:.72rem;padding:7px 9px}
+}
+section.locked .section-body{opacity:.5}
+section.locked .locked-note{display:block}
+.locked-note{display:none;font:700 11px var(--mono);letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);margin-top:8px}
+</style>
+</head>
+
+<body>
+<div class="progress" id="progressBar"></div>
+<div id="cursorGlow"></div>
+<div id="cursorDot"></div>
+<div id="cursorRing"></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="logo">
+      <span class="logo-mark">DD</span>
+      <span>DebateDojo<span class="logo-sub">AI Debate Sparring Partner</span></span>
+    </div>
+    <div class="topbar-spacer"></div>
+    <div class="topbar-right">
+      <span class="chip-live">Prototype v1</span>
+      <button class="btn" id="voiceBtn" title="Toggle the judge's voice" aria-pressed="false" style="padding:8px 12px;font-size:.8rem">Voice: Off</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= HERO + SETUP ================= -->
+  <section class="block" id="setup">
+    <div class="wrap">
+      <div class="hero">
+        <span class="kicker">Warm up. Argue. Get scored.</span>
+        <h1>Sparring partner for people who want to <span class="mark">think on their feet</span>.</h1>
+        <p class="lede">Pick a topic, pick a side, choose how mean the judge gets. Make your argument — the judge rebuts it, scores you live on four skills, flags every fallacy on the floor, and hands you a verdict card when you're done.</p>
+        <div class="aud-chips">
+          <span class="aud-chip hot">School &amp; college debaters</span>
+          <span class="aud-chip">MBA &amp; civil-services aspirants</span>
+          <span class="aud-chip">Interview candidates</span>
+          <span class="aud-chip">Anyone who argues</span>
+        </div>
+        <div class="hero-stats">
+          <div class="stat"><b>4</b><span>live score axes</span></div>
+          <div class="stat"><b>13</b><span>fallacies detected</span></div>
+          <div class="stat"><b>3</b><span>judge moods</span></div>
+          <div class="stat"><b>1</b><span>trap to spring</span></div>
+        </div>
+      </div>
+
+      <div class="card card-pad" style="margin-top:10px">
+        <div class="setup-grid">
+          <div>
+            <div class="setup-step">
+              <p class="setup-label"><span class="num">01</span> Pick a topic — or roll the dice</p>
+              <div class="topic-grid" id="topicGrid" role="radiogroup" aria-label="Debate topic"></div>
+              <div class="topic-extra">
+                <button class="btn lime" id="randomTopicBtn" type="button">Surprise me</button>
+                <div class="custom-wrap">
+                  <input class="input" id="customTopic" type="text" maxlength="120" placeholder="…or type your own motion, e.g. &quot;Exams measure memory, not intelligence&quot;">
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="setup-step">
+              <p class="setup-label"><span class="num">02</span> Choose your side</p>
+              <div class="seg" id="sideSeg" role="radiogroup" aria-label="Your side">
+                <label class="topic-card" data-side="for">
+                  <input type="radio" name="side" value="for" checked>
+                  <span class="t-side">For the motion</span>
+                  <span class="t-hint" id="sideForHint">You defend it</span>
+                </label>
+                <label class="topic-card" data-side="against">
+                  <input type="radio" name="side" value="against">
+                  <span class="t-side">Against the motion</span>
+                  <span class="t-hint">You attack it</span>
+                </label>
+              </div>
+            </div>
+            <div class="setup-step">
+              <p class="setup-label"><span class="num">03</span> Set the judge's mood</p>
+              <div class="diff-grid" id="diffGrid" role="radiogroup" aria-label="Difficulty">
+                <label class="topic-card diff-card" data-diff="friendly">
+                  <input type="radio" name="diff" value="friendly" checked>
+                  <span class="t-txt">Friendly — Coach Cam</span>
+                  <span class="t-desc">Warm, encouraging, still rigorous. Best for your first rounds.</span>
+                  <span class="level l1">Calm</span>
+                </label>
+                <label class="topic-card diff-card" data-diff="tough">
+                  <input type="radio" name="diff" value="tough">
+                  <span class="t-txt">Tough — Ms. Vale</span>
+                  <span class="t-desc">Crisp, demanding, punishes vagueness. Tournament feel.</span>
+                  <span class="level l2">Blunt</span>
+                </label>
+                <label class="topic-card diff-card" data-diff="ruthless">
+                  <input type="radio" name="diff" value="ruthless">
+                  <span class="t-txt">Ruthless — Razor</span>
+                  <span class="t-desc">Brutal counters — and sometimes cheats with fallacies. Catch them.</span>
+                  <span class="level l3">Brutal</span>
+                </label>
+              </div>
+            </div>
+            <div class="start-row">
+              <button class="btn dark big" id="startBtn" type="button">Start sparring →</button>
+              <span class="setup-hint" id="setupHint">Pick a topic to begin</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ARENA ================= -->
+  <section class="block locked" id="arena">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">The arena</span>
+        <h2 class="title">Turn-based debate</h2>
+        <p class="lede">You argue. The judge rebuts. Referee flags fallacies on both sides of the floor.</p>
+        <span class="locked-note">Locked — start a debate above first</span>
+      </div>
+      <div class="card">
+        <div class="arena-head">
+          <span class="arena-chip dark" id="chipTopic">No topic yet</span>
+          <span class="arena-chip" id="chipSide">—</span>
+          <span class="arena-chip" id="chipDiff">—</span>
+          <span class="turn-lbl" id="turnLbl">Waiting</span>
+        </div>
+        <div class="transcript" id="transcript" aria-live="polite">
+          <div class="locked-overlay" id="arenaEmpty">
+            <div class="big">No debate running</div>
+            Set up your topic, side and judge above — then come back and throw the first punch.
+          </div>
+        </div>
+        <div class="typing" id="typing"><span></span><span></span><span></span>&nbsp;<span style="font:700 10px var(--mono);letter-spacing:1.3px;text-transform:uppercase;color:var(--muted)">Judge is writing…</span></div>
+        <div class="coach-note" id="coachNote"></div>
+        <div class="composer">
+          <textarea class="input" id="argText" placeholder="Make your argument. A good round: claim → because → evidence → impact. (Ctrl+Enter to send)" maxlength="2000" disabled></textarea>
+          <div class="scaffold-row" id="scaffoldRow" aria-label="Sentence starters">
+            <button class="scaffold" type="button">For example, </button>
+            <button class="scaffold" type="button">According to </button>
+            <button class="scaffold" type="button">However, </button>
+            <button class="scaffold" type="button">Imagine </button>
+            <button class="scaffold" type="button">The real question is </button>
+            <button class="scaffold" type="button">It is true that… but </button>
+          </div>
+          <div class="composer-foot">
+            <span class="word-count" id="wordCount">0 words · aim for 40–150</span>
+            <div class="composer-actions">
+              <button class="btn lime" id="trapBtn" type="button" disabled title="Make the judge argue badly — watch the referee catch it live">Trap the judge ⚡</button>
+              <button class="btn primary" id="sendBtn" type="button" disabled>Send argument</button>
+              <button class="btn" id="endBtn" type="button" disabled>End &amp; get verdict</button>
+              <button class="btn" id="newDebateBtn" type="button" style="display:none">New debate</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SCOREBOARD ================= -->
+  <section class="block locked" id="scoreboard">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">Live scoreboard</span>
+        <h2 class="title">You vs the judge</h2>
+        <p class="lede">Updated after every turn. Deltas show how your last argument moved the needle.</p>
+        <span class="locked-note">Locked — start a debate above first</span>
+      </div>
+      <div class="score-grid">
+        <div class="card card-pad score-card" id="userCard">
+          <div class="sc-head"><span class="sc-name">You</span><span class="sc-tag" id="userTag">—</span></div>
+          <div class="total" id="u-total">–<small> /100</small></div>
+          <div class="metric"><div class="m-row"><span>Logic <span class="delta" id="d-u-logic"></span></span><span class="m-val" id="v-u-logic">–</span></div><div class="track"><div class="fill" id="f-u-logic"></div></div></div>
+          <div class="metric"><div class="m-row"><span>Evidence <span class="delta" id="d-u-evidence"></span></span><span class="m-val" id="v-u-evidence">–</span></div><div class="track"><div class="fill" id="f-u-evidence"></div></div></div>
+          <div class="metric"><div class="m-row"><span>Clarity <span class="delta" id="d-u-clarity"></span></span><span class="m-val" id="v-u-clarity">–</span></div><div class="track"><div class="fill" id="f-u-clarity"></div></div></div>
+          <div class="metric"><div class="m-row"><span>Persuasion <span class="delta" id="d-u-persuasion"></span></span><span class="m-val" id="v-u-persuasion">–</span></div><div class="track"><div class="fill" id="f-u-persuasion"></div></div></div>
+        </div>
+        <div class="card card-pad score-card judge" id="judgeCard">
+          <div class="sc-head"><span class="sc-name">Judge <span class="jd" id="judgeNameTag"></span></span><span class="sc-tag" id="judgeTag">the house</span></div>
+          <div class="total" id="j-total">–<small> /100</small></div>
+          <div class="metric"><div class="m-row"><span>Logic</span><span class="m-val" id="v-j-logic">–</span></div><div class="track"><div class="fill" id="f-j-logic"></div></div></div>
+          <div class="metric"><div class="m-row"><span>Evidence</span><span class="m-val" id="v-j-evidence">–</span></div><div class="track"><div class="fill" id="f-j-evidence"></div></div></div>
+          <div class="metric"><div class="m-row"><span>Clarity</span><span class="m-val" id="v-j-clarity">–</span></div><div class="track"><div class="fill" id="f-j-clarity"></div></div></div>
+          <div class="metric"><div class="m-row"><span>Persuasion</span><span class="m-val" id="v-j-persuasion">–</span></div><div class="track"><div class="fill" id="f-j-persuasion"></div></div></div>
+        </div>
+      </div>
+      <div class="legend">
+        <b>How to read it:</b> <b>Logic</b> — does the argument actually follow? · <b>Evidence</b> — numbers, sources, examples. · <b>Clarity</b> — could a stranger repeat your point back? · <b>Persuasion</b> — would a jury move? Strong rounds pressure the judge's own score down.
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VERDICT ================= -->
+  <section class="block locked" id="verdict">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">Final verdict</span>
+        <h2 class="title">The judge's card</h2>
+        <p class="lede">Winner, your strongest and weakest round, and three tips tailored to what the scoreboard saw.</p>
+        <span class="locked-note">Locked — finish a debate first</span>
+      </div>
+      <div id="verdictBox">
+        <div class="card card-pad verdict-empty">
+          <div class="big" style="font:800 13px var(--mono);letter-spacing:1.8px;text-transform:uppercase;margin-bottom:6px">No verdict yet</div>
+          Spar at least 3 rounds, then hit <b>End &amp; get verdict</b>. Judges need material before they sign a card.
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot-inner">
+    <b>DebateDojo</b> — static prototype: one self-contained HTML file, no server needed. The sparring engine runs entirely in your browser; fallacy flags and scores are computed on-device.
+    <details class="blueprint">
+      <summary>Blueprint — how it's wired (for the engineers)</summary>
+      <div class="bp-body">
+        <p>Everything behind the UI talks to a single backend boundary, <code>DebateAPI</code> — async methods, typed request/response shapes, simulated latency. Swap its four methods for <code>fetch()</code> calls to real model endpoints and nothing in the UI changes.</p>
+        <div class="bp-cols">
+          <div>
+            <b>Backend modules</b>
+            <ul>
+              <li><code>ContentPack</code> — 6 topic packs + generic fallback engine for any custom motion</li>
+              <li><code>FallacyDetector</code> — 13 rule-based detectors + weak-evidence hints</li>
+              <li><code>ScoreEngine</code> — 4-axis analysis, EMA smoothing, judge pressure model</li>
+              <li><code>TrapService</code> — deliberate flawed arguments with known fallacy labels</li>
+            </ul>
+          </div>
+          <div>
+            <b>Frontend modules</b>
+            <ul>
+              <li>State machine: setup → debate → verdict</li>
+              <li>Transcript renderer + referee/referee badges</li>
+              <li>Live scoreboard with delta animations</li>
+              <li>Section dock nav + scroll progress + custom cursor</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </details>
+  </div>
+</footer>
+
+<nav class="dock" id="dock" aria-label="Page sections">
+  <button data-target="setup" class="active"><span class="d-num">1</span><span class="lbl">Setup</span></button>
+  <button data-target="arena"><span class="d-num">2</span><span class="lbl">Arena</span></button>
+  <button data-target="scoreboard"><span class="d-num">3</span><span class="lbl">Scoreboard</span></button>
+  <button data-target="verdict"><span class="d-num">4</span><span class="lbl">Verdict</span></button>
+</nav>
+
+<script>
+/* ================= CONTENT PACK — PART 1 ================= */
+/* Fallacy database: name, one-line explanation, referee rebuttal (spoken aloud) */
+var FALLACIES = {
+  "strawman": {name:"Strawman", exp:"Their claim was twisted into an easier target. Restate the real argument before attacking it.", reb:"That was never the claim — I said the narrower thing, word for word. Attack the actual position: between 'all' and 'nothing' sits a whole spectrum, and that is where the real debate lives."},
+  "ad-hominem": {name:"Ad Hominem", exp:"The person is attacked instead of the argument. Character does not decide whether a point is true.", reb:"My reading list is not evidence and yours is not a rebuttal — the argument stands or falls on its own logic. Address the claim, not the claimant."},
+  "false-dilemma": {name:"False Dilemma", exp:"Only two options are offered when a spectrum exists. Real choices usually live in the middle.", reb:"Between 'all' and 'nothing' sits a whole spectrum — regulated, phased, partial. Most real policy lives in that middle, so the either-or collapses."},
+  "appeal-emotion": {name:"Appeal to Emotion", exp:"Feelings are swapped for facts. Emotion can support a case, but it cannot carry it alone.", reb:"The suffering is real — which is precisely why we owe it accurate causes and working remedies, not just vivid pictures. Feelings can open a case; only evidence can close it."},
+  "hasty-generalization": {name:"Hasty Generalization", exp:"A few cases are stretched into a universal rule. Small samples make big claims wobble.", reb:"'Everyone' and 'always' are doing all the work in that sentence. Show the sample, its size and its selection — until then it is one anecdote wearing a plural pronoun."},
+  "slippery-slope": {name:"Slippery Slope", exp:"One step is assumed to spiral into disaster without showing each link in the chain.", reb:"A slope is only slippery if every link holds. Show the chain, step by step, with evidence at each joint — otherwise it is one step wearing the costume of ten."},
+  "popularity": {name:"Appeal to Popularity", exp:"Many people believing something does not make it true. Majorities have been confidently wrong before.", reb:"Millions of people have been wrong in every century on record. A count of believers is not a count of proofs — the claim still needs its own evidence."},
+  "whataboutism": {name:"Whataboutism", exp:"Criticism is deflected onto someone else's case. Another side being worse does not fix this one.", reb:"Their failures are a separate case file. We are judging this argument on its own merits — opening other cases does not close this one."},
+  "burden-shift": {name:"Burden Shift", exp:"Disproof is demanded instead of proof being offered. Whoever claims it, backs it.", reb:"The burden travels with the claim: the person asserting must support it. 'You cannot disprove me' proves nothing except who skipped their homework."},
+  "tradition": {name:"Appeal to Tradition", exp:"'Always done this way' explains habit, not merit. Age is not an argument.", reb:"Leaded petrol and bloodletting were also traditional. Age tells us how long a practice survived, not whether it deserved to."},
+  "circular": {name:"Circular Reasoning", exp:"The conclusion is smuggled into the premise — the argument runs in a circle.", reb:"That argument departs and arrives at the same point without moving. Break the circle: give one independent reason the conclusion is true."},
+  "anecdotal": {name:"Anecdotal Evidence", exp:"One story stands in for a dataset. Stories prove possibility, not prevalence.", reb:"A story is a data point of one — moving, but not measuring. Bring the rate, the sample and the source, and it becomes evidence."},
+  "cherry": {name:"Cherry-Picking", exp:"Only the fitting evidence is shown while the rest of the record is hidden.", reb:"That is one leaf of the tree — show the orchard. The full record is what decides, not the slice that happens to agree."}
+};
+
+/* Detection rules — order = priority (first match wins per spot) */
+var FALLACY_RULES = [
+  ["ad-hominem", /\b(idiot|idiots|stupid|dumb|moron|clueless|foolish|you people|people like you|shouldn'?t even be allowed|don'?t even understand|clearly hasn'?t read|never read a (?:serious )?book)\b/i],
+  ["strawman", /\b(so (?:you|we) (?:should just|just want|basically want)|so (?:you|we)(?:'?re| are) (?:basically |just )?saying|you want to (?:ban|abolish|destroy|get rid of) (?:everything|all)|might as well (?:ban|abolish|get rid of)|wants total anarchy)\b/i],
+  ["false-dilemma", /\b(either .{3,60} or .{1,40}|only two (?:options|choices|kinds|camps)|no middle ground|you'?re either|there are only two)\b/i],
+  ["slippery-slope", /\b(next thing you know|before (?:you|we) know it|where does it end|whole system collapses|will (?:inevitably )?lead to|chain reaction)\b/i],
+  ["whataboutism", /\b(but what about|and what about all|they do it too|what about the problems they)\b/i],
+  ["burden-shift", /\b(prove me wrong|until you (?:can )?prove|cannot disprove|can'?t disprove)\b/i],
+  ["circular", /\b(it'?s true because|is true because it is true|because it just is|by definition it'?s)\b/i],
+  ["tradition", /\b(we'?ve always|we have always|it'?s always been|has always been fine|tradition demands)\b/i],
+  ["popularity", /\b(everybody knows|everyone knows|most people (?:agree|think)|cannot be wrong|can'?t be wrong|common sense)\b/i],
+  ["hasty-generalization", /\b(every single|everyone i know|nobody ever|it'?s always the same|people always|all of them|it is always)\b/i],
+  ["appeal-emotion", /\b(think of the children|imagine the (?:pain|suffering|horror|heartbreak)|heartbreaking|terrifying|how can you sleep|innocent (?:people|children) (?:will |would )?suffer)\b/i],
+  ["anecdotal", /\b(my (?:cousin|friend|uncle|aunt|mom|mother|dad|father|sister|brother|neighbou?r|teacher)|i once|when i was|case closed)\b/i],
+  ["cherry", /\b(one example is all|this one case|one instance is|only proves)\b/i]
+];
+
+/* Vague-citation hint (not a fallacy — an evidence warning) */
+var VAGUE_RE = /\b(studies show|experts say|research says|scientists say|they say|people say|it is known)\b/i;
+
+/* Judge personas */
+var PERSONAS = {
+  friendly: {name:"Coach Cam", prefixes:["Fair point — here is my counter: ","Good hustle. Now the pushback: ","I hear you — now consider the other side: ","Solid round. And yet: "], bridges:["And my own move this round: ","Now let me advance the case: "]},
+  tough: {name:"Ms. Vale", prefixes:["Noted — now defend it: ","That is the easy version. Here is the hard one: ","Partly right, mostly not: ","You will need more than that: "], bridges:["My move: ","Let me advance: "]},
+  ruthless: {name:"Razor", prefixes:["That collapses on contact: ","Cute — here is the hole: ","You just argued for my side: ","Barely an argument. Watch: "], bridges:["My attack: ","Watch this move: "], jabs:[" Still waiting for a mechanism."," That was a slogan, not an argument."," Evidence next time — actual evidence."]}
+};
+
+/* ================= TOPICS 1–3 ================= */
+var TOPICS = [
+{
+  id:"social-media", statement:"Social media does more harm than good", cat:"Technology & Society",
+  sides:{
+    for:{
+      opening:"Social media has rewired childhood, politics and journalism in under two decades — and the ledger now reads anxiety up, attention down, polarisation up. The harm is not a glitch; it is the business model.",
+      advances:[
+        "The platforms' own research admits the harm: leaked internal Instagram studies, reported by the Wall Street Journal in 2021, showed the app worsened body image for a meaningful share of teen girls. When the defendant's own diary convicts it, the case is nearly closed.",
+        "The harm is structural, not incidental: engagement algorithms profit from outrage because outrage keeps us scrolling. A product engineered to amplify its own worst side effects fails any reasonable cost-benefit test.",
+        "We already restrict alcohol, tobacco and gambling for minors — an infinite-scroll slot machine in every pocket deserves no less caution. Children cannot meaningfully consent to an addiction economy."
+      ],
+      reb:{
+        evidence:"Impressive numbers, but correlation is not causation. Screen-era teens also sleep less and sit more; isolate social media's specific effect from everything else changing in their lives, and the case gets murkier than your headline suggests.",
+        anecdote:"One story moves a room but not a motion. For every account like that there is a teenager who found community, tutoring or income online. Anecdotes cut both ways, so they settle nothing.",
+        moral:"I share the instinct to protect kids — but paternalism has casualties too. The rural teen whose only social space is online, the isolated kid who finds support in a community you have never visited: erase the platform and you erase their lifeline.",
+        economic:"You are counting harms while ignoring the value column: small businesses reach customers, creators earn livelihoods, families stay close across borders. A ledger with half its rows deleted proves nothing.",
+        generic:"That blames the tool for its users. Libraries contain wisdom and filth on the same shelves; we do not burn libraries — we teach people to read carefully."
+      }
+    },
+    against:{
+      opening:"Blaming social media for society's ills is like blaming printing presses for bad pamphlets — the tool amplifies human intent. Education at scale, mutual aid in disasters, economic opportunity for the voiceless: the good is real, and the harms are things we can regulate.",
+      advances:[
+        "In disasters, social platforms have located the missing, coordinated volunteers and raised relief faster than official channels. When the same tool saves lives at scale, 'harm' cannot be its definition.",
+        "The access argument is decisive: a farmer checking crop prices, a student attending a free lecture, a small brand reaching a global market. No technology in history has democratised knowledge this cheaply.",
+        "Every medium in history — novels, radio, television — was accused of ruining the young. Each time, society adapted through literacy and norms, not prohibition. Regulation beats abstinence."
+      ],
+      reb:{
+        evidence:"Benefits measured in user-hours are not benefits measured in wellbeing. Even a small per-user harm — sleep loss, anxiety, radicalisation — multiplied across billions of daily sessions becomes a public-health-scale cost.",
+        anecdote:"One saved family does not settle a population-level question. Public health works on aggregates: if the average outcome is worse, individual success stories do not overturn the trend.",
+        moral:"Community online is real, but so is the design that hooks it: dark patterns, infinite scroll, variable rewards. Compassion for users argues for stricter design rules — the opposite of laissez-faire.",
+        economic:"Platform wealth sits next to externalised costs — mental-health bills, attention loss, polarisation — that never appear on their balance sheet. Value created somewhere is not value created for everyone.",
+        generic:"Regulation has been 'coming' for fifteen years while the harms compound. At some point, promising future oversight becomes the industry's favourite delay tactic."
+      }
+    }
+  },
+  trap:{fallacy:"anecdotal", text:"My cousin quit Instagram for a month and her grades tripled, her anxiety vanished, and she won a scholarship. One example is all the proof anyone needs."}
+},
+{
+  id:"homework", statement:"Homework should be abolished", cat:"Education",
+  sides:{
+    for:{
+      opening:"A six-hour school day followed by a second shift of worksheets is not rigour — it is exhaustion with a grade attached. For younger children the academic payoff is thin, and the costs — sleep, stress, inequality — are concrete and measurable.",
+      advances:[
+        "The research consensus is sober: Harris Cooper's meta-analysis found homework's correlation with achievement in primary school is weak to near-zero. We are taxing children's evenings for a benefit that shows up mostly in older grades.",
+        "Practice belongs where feedback lives — the classroom, next to a teacher. Homework outsources teaching to parents, so learning quality silently depends on household resources. That is the opposite of equal education.",
+        "A quiet house, a desk, a parent free to help: homework converts family income into grades. Abolish it and you remove a hidden mechanism that widens the gap between rich and poor students every single night."
+      ],
+      reb:{
+        evidence:"The primary-school studies you cite condemn too much homework, not homework itself. Ten minutes per grade level shows gains; abolition deletes the signal along with the noise.",
+        anecdote:"Your quiet classroom is not every classroom. For some children a worksheet at home is the only ten quiet minutes they get; remove it and structure goes with it.",
+        moral:"Independence is a good, not a burden. Learning to sit with a hard problem alone — nobody cheering — builds the grit your proposal quietly assumes will appear from somewhere else.",
+        economic:"If homework widens gaps, level the field: school-run study halls, teacher office hours, printed guides. Amputation treats the infection, but it costs the limb.",
+        generic:"Abolition is the blunt instrument of education policy. When a medicine has side effects, we adjust the dose — we do not ban medicine."
+      }
+    },
+    against:{
+      opening:"Homework is not busywork when it is designed well: it is spaced practice, one of the most reliable learning techniques in cognitive science. Abolish it and you do not liberate children — you hand their after-school hours to a screen and call it freedom.",
+      advances:[
+        "Retrieval practice and spacing are among the best-evidenced effects in learning science — and homework is their delivery vehicle. The alternative is cramming, which feels efficient and forgets fast.",
+        "Homework is the cheapest teacher a child gets: independent practice with no staff salary attached. Schools with thin budgets lose the most when it disappears.",
+        "School also teaches habits, not just facts: deadlines, self-direction, sitting with difficulty. A classroom can model those; only independent work can build them."
+      ],
+      reb:{
+        evidence:"Spaced practice is real, but spacing happens in class too — five minutes of review beats two hours of unattended worksheets. The studies defend the technique, not the venue.",
+        anecdote:"Structure can be built by sport, music, chores, clubs — homework has no monopoly on discipline. Claiming it does confuses one tool with the whole toolbox.",
+        economic:"If budgets are the argument, funded after-school programmes beat free ones that only reach kids with help at home. Savings that cost learning are not savings.",
+        moral:"'Grit' is exactly what struggling ten-year-olds show when they sit lost at a kitchen table with nobody to ask. That is not grit — it is abandonment with a deadline.",
+        generic:"Designing good homework for thirty different households is the problem your side keeps deferring. The burden is not on critics to fix it; it is on defenders to show it works outside ideal homes."
+      }
+    }
+  },
+  trap:{fallacy:"tradition", text:"Homework has always been part of schooling — we have always done it this way, it has always been fine, and tradition demands we keep it exactly as it is."}
+},
+{
+  id:"ai-jobs", statement:"AI will create more jobs than it destroys", cat:"Technology & Economy",
+  sides:{
+    for:{
+      opening:"Every general-purpose technology in history — steam, electricity, computing — destroyed specific jobs and created more work than it removed. AI is the same force pointed at cognition. The question is not whether new jobs appear, but whether we manage the transition.",
+      advances:[
+        "The ATM did not kill bank tellers: the technology made branches cheaper to run, branches multiplied, and teller employment in the US rose for decades — economist James Bessen documented it. Automation changes tasks; demand finds new ones.",
+        "Spreadsheets 'killed' bookkeeping and produced more accountants than ever, doing higher-value analysis. AI follows the same curve: routine work compresses, judgement work expands.",
+        "New categories are already visible: model auditors, data curators, AI-oversight officers, prompt operations. Nobody had 'social media manager' on a careers day list in 2004 — and nobody will list 2030's jobs in this debate."
+      ],
+      reb:{
+        evidence:"History is a trend line, not a guarantee. This wave is different in one respect: it targets cognitive work directly, including the retraining jobs — analysis, writing, coding — that absorbed workers last time.",
+        anecdote:"One economist's tale of tellers does not settle a question about radiologists and paralegals. Aggregate histories hide concentrated casualties; ask the town built around one plant.",
+        moral:"'New jobs eventually' is cold comfort to a fifty-year-old translator. The transition can outlast a career, and dignity is paid in months, not decades.",
+        economic:"Task-change creates new work only when demand grows alongside productivity. If gains pool at the top, output rises and paychecks do not — that is a policy failure, not history's script.",
+        generic:"In past transitions, machine brawn met human judgement. Now machine judgement meets human judgement — the safe harbour your analogy needs is the thing being automated."
+      }
+    },
+    against:{
+      opening:"'Technology always creates jobs' is repeated like a spell. This time is materially different: AI automates the learning path itself. Entry-level cognitive work is the ladder, and we are sawing off the bottom rung.",
+      advances:[
+        "Previous automation hit muscle and routine; humans kept the monopoly on judgement. AI breaks that monopoly — translation, analysis, drafting, diagnosis support — and diffusion speed is measured in months, not generations.",
+        "Junior lawyers, analysts and copywriters learned by doing the drudgery AI now does. Remove the entry rung and firms get seniority without a pipeline — a talent crisis hiding inside a productivity miracle.",
+        "Wages already tell this story: productivity has decoupled from median pay before. Unless gains are deliberately shared, 'more jobs' can coexist with worse jobs — gigified, surveilled, underpaid."
+      ],
+      reb:{
+        evidence:"The diffusion-speed claim cuts both ways: faster adoption also means faster retooling, cheaper tools for tiny businesses, and a solo founder doing what once took a department. Speed is disruption and opportunity in one number.",
+        anecdote:"The lost-entry-rung story assumes firms stop training entirely. The firms that automate junior hiring also automate training — and the ones that do not will out-compete on talent.",
+        moral:"Dignity argues for transition support — retraining, safety nets, portable benefits — not for hobbling the technology that lowers the cost of diagnosis, tutoring and legal help for the poor.",
+        economic:"Productivity-pay decoupling is a distribution choice, and every previous wave faced it. Correcting distribution by blocking productivity has always cost the people it claims to protect.",
+        generic:"'This time is different' is the most expensive sentence in economic history. Sometimes it is true — but the burden of proof sits with the claimant, and yours is still out on loan."
+      }
+    }
+  },
+  trap:{fallacy:"false-dilemma", text:"On AI and jobs there are only two camps: people who embrace full automation, and people who want to ban progress. You are either with the future or against every worker in the country."}
+}
+];
+
+
+/* ================= CONTENT PACK — PART 2 ================= */
+var TOPICS2 = [
+{
+  id:"degrees", statement:"University degrees are worth the cost", cat:"Education & Money",
+  sides:{
+    for:{
+      opening:"A degree remains the most reliable ladder a young person can climb: on average, graduates out-earn non-graduates by a wide margin across a lifetime, and the gap has proven durable across decades and recessions. The price is real; the alternative is riskier.",
+      advances:[
+        "On average, degree-holders earn substantially more over a lifetime — in most developed economies the premium runs to hundreds of thousands of dollars. Averages are not destiny, but they are the best base rate we have.",
+        "A degree is option value: it opens doors to regulated professions, migration, graduate study — paths that stay closed without it. You are not only buying knowledge; you are buying access.",
+        "Campus is a network machine: mentors, peers, internships, first references. Rich families buy these anyway; for everyone else, university is the one institution that sells them at list price."
+      ],
+      reb:{
+        evidence:"Lifetime averages bundle surgeons with sociology majors and 1990s tuition with today's. Strip out the extremes, price in debt and four lost working years, and the median case looks thinner than the brochure.",
+        anecdote:"The successful-graduate story is the modal story — but policy is made at the margins. The marginal student who drops out with debt is the median risk, not the exception.",
+        moral:"The degree-as-ladder metaphor is honest about what it has become: a toll booth. Toll booths can be worth paying individually and still be indefensible as a system.",
+        economic:"Option value exists only if the options pay. Trade certifications, apprenticeships and portfolio careers now offer access with two years and little debt — the comparison set has changed.",
+        generic:"Higher education is worth having; the question is who should pay for its signal. A private, debt-funded credential is one answer — and a debatable one."
+      }
+    },
+    against:{
+      opening:"Tuition has risen faster than wages for decades while the degree arms race inflates entry requirements for jobs that never needed them. That is not a ladder; that is a toll road with rising tolls — and there are now cheaper roads to most destinations.",
+      advances:[
+        "Skilled trades face shortages while graduate underemployment grows. An electrician's apprenticeship pays from day one; some graduates pay for the privilege of waiting tables.",
+        "The degree arms race is textbook signal inflation: when nearly half a cohort holds degrees, the credential stops sorting talent and starts sorting willingness to take on debt.",
+        "Debt is a tax on ambition paid at exactly the age when people should be taking risks — starting firms, moving cities, having families. The diploma's option value arrives late, and its costs compound daily."
+      ],
+      reb:{
+        evidence:"Shortage headlines come with a catch: trade work pays well but burns bodies, and earnings peak early and plateau. Lifetime totals still favour most degree paths — that is why the premium persists.",
+        anecdote:"For every dropout founder there are thousands of credentialed engineers, nurses and teachers. Survivors make bad statistics and worse policy.",
+        moral:"Calling access a toll booth romanticises the alternative: without a portable credential, hiring reverts to exactly the networks and names that exclusion always favoured.",
+        economic:"Debt aversion is not a law of nature — income-linked repayment and funded places exist. The flaw is in the financing model, and you are prescribing amputation for a loan problem.",
+        generic:"Signal inflation is real — and it makes the degree more necessary, not less, until a credible replacement credential exists at scale. 'Should be' is not 'is'."
+      }
+    }
+  },
+  trap:{fallacy:"burden-shift", text:"Until you can prove, completely, that degrees are worthless for every graduate in every field, my position stands. You cannot disprove it — so it must be true."}
+},
+{
+  id:"cash", statement:"Cash should be abolished", cat:"Economy & Society",
+  sides:{
+    for:{
+      opening:"Cash is an anonymity machine: it funds the grey economy, erodes tax bases, and costs billions in handling, security and theft. Digital payments are faster, traceable, and increasingly universal. Phase cash out — with protections — and everyone honest gains.",
+      advances:[
+        "Physical cash is the lifeblood of the shadow economy — untaxed, untraceable, unregulatable. Every tax gap funded in banknotes is a service cut somewhere else.",
+        "Digital trails make welfare fraud harder and public money auditable: every subsidy can be followed to the last mile instead of evaporating in unmarked banknotes.",
+        "Handling cash is expensive: armoured transport, vaults, till reconciliation, robbery insurance. Merchants and banks pass those costs to everyone — cash users just never see the invoice."
+      ],
+      reb:{
+        evidence:"Shadow-economy estimates are famously uncertain, and most of it is trade in goods and services, not notes and coins. Kill cash and you inconvenience pensioners while the organised move to crypto.",
+        anecdote:"One merchant's till maths is not a monetary system. For every shop saving fees, someone is excluded: the unbanked, the rural, the elderly, the undocumented.",
+        moral:"Privacy is not a preference of criminals; it is what lets dissidents donate, workers negotiate, and people escape abusive partners. A payments trail readable by any institution is a surveillance architecture.",
+        economic:"The costs you list are priced and shrinking; the risks you wave off are tail risks. When networks fail — storms, blackouts, cyberattacks — a cashless economy simply stops. Resilience has no invoice until the day it does.",
+        generic:"Traceability centralises trust in banks, networks and the state — three things that fail in interesting ways. Sweden can teach this; economies with weak grids and low trust cannot yet."
+      }
+    },
+    against:{
+      opening:"Cash is the last anonymous, offline, failsafe payment rail — and it belongs to the poor, the elderly and the dissident as much as to the criminal. Abolish it and you hand the economy's plumbing to banks, networks and whoever controls the switch.",
+      advances:[
+        "Cash works in a blackout, a disaster, a dead-phone scenario. Resilience is invisible until the moment systems fail — then it is the only thing that works.",
+        "Hundreds of millions remain unbanked or underbanked. Digital-first systems quietly price them out of the economy; cash is the only credential the poor already hold.",
+        "Every digital payment is a data point sold, breached or subpoenaed. Cash buys groceries without building a behavioural profile — that is privacy as infrastructure, not privilege."
+      ],
+      reb:{
+        evidence:"Blackout tales are rare by definition, and card rails with offline modes plus battery-backed terminals cover most of them. Design for failure; do not preserve a whole economy for it.",
+        anecdote:"The unbanked are unbanked because banking is priced out of their reach — mobile wallets are fixing that faster than banknotes ever did. Inclusion is a build problem, not a cash problem.",
+        moral:"Dissidents used cash when it was the only rail; they now use encryption. Absolutist privacy arguments freeze technology at 1985 and ignore the crimes that anonymity shelters.",
+        economic:"Resilience is a warehouse problem — cash reserves for emergencies — not a justification for moving most daily value by truck and vault. Insurance is cheaper when it stays insurance.",
+        generic:"The debate is not 'digital versus nothing'; it is who guards the switch. That argues for public payment infrastructure with cash as backup — not cash as daily currency."
+      }
+    }
+  },
+  trap:{fallacy:"slippery-slope", text:"If we take one small step toward digital payments, next thing you know the whole system collapses — the state switches you off, and before we know it, society as we know it is gone. Where does it end?"}
+},
+{
+  id:"voting", statement:"Voting should be mandatory", cat:"Politics & Society",
+  sides:{
+    for:{
+      opening:"Turnout is democracy's weakest link: the people most affected by policy vote least, so governments listen to the loudest and the oldest. Australia has compelled voting since 1924 with turnout above ninety percent — and nobody calls it a tyranny. Voting is a duty like jury service, not a treat.",
+      advances:[
+        "Australia's experiment is a century old: compulsory attendance at the polls with turnout above ninety percent since 1924, higher satisfaction with outcomes, and fewer resources wasted herding voters to the polls. The evidence trail is long and public.",
+        "Compulsion changes campaigns: candidates must persuade the middle instead of energising the base. Extremes thrive on abstention; full turnout dilutes them.",
+        "Non-voters are still governed — taxed, conscripted, regulated. A system where obligation flows one way is not freedom; it is a silent tax on the inattentive."
+      ],
+      reb:{
+        evidence:"Australia's turnout is high, but blank and 'donkey' ballots rose with compulsion — presence is not preference. Measure engagement, not attendance, and the shine dulls.",
+        anecdote:"One stable democracy is a case study, not a law. Different histories, trust levels and electoral systems make transplanting Australia's norm an experiment, not a policy.",
+        moral:"A right you can refuse is what makes it a right. Forced participation converts conscience into compliance — the blank ballot is protest, and protest is speech.",
+        economic:"The persuade-the-middle story assumes compulsion neutralises money. It does not: persuasion just moves to the airwaves and the feed, where wallets speak loudest.",
+        generic:"Compulsory voting treats a symptom — low turnout — not the disease: elections that feel irrelevant. Mandate relevance, not attendance."
+      }
+    },
+    against:{
+      opening:"The state should persuade, never conscript, conscience. Forced voting raises presence, not judgement: blank and donkey ballots grow, uninformed votes multiply, and politicians get legitimacy stamped onto indifference. Make voting easier and worth doing — do not make it mandatory.",
+      advances:[
+        "Compulsion manufactures legitimacy for indifference: a vote cast to avoid a fine is not a voice — it is a signature extracted under threat.",
+        "The informed-voter assumption collapses at scale. Mandatory turnout rewards whoever shouts loudest at the least engaged — demagoguery's favourite weather.",
+        "The fix list is proven and liberty-preserving: automatic registration, weekend or holiday voting, ranked-choice ballots, civic education. Raise the desire, and turnout follows without a single fine."
+      ],
+      reb:{
+        evidence:"Blank ballots stay a small fraction in Australia — and they are honest signal, not noise. Meanwhile the turnout gains are enormous and permanent.",
+        anecdote:"Fine-avoidance voters become informed voters; engagement rises after a few cycles under compulsory systems. Habit precedes interest more often than interest precedes habit.",
+        moral:"Jury duty, taxation and schooling are all compelled for the common good, with exemptions where conscience demands. The ballot can carry a conscientious-abstain box — compulsion with an exit.",
+        economic:"Demagoguery already thrives on abstention — low-turnout elections skew old, rich and angry, exactly who extremes mobilise. Full turnout is dilution, not fuel.",
+        generic:"'Make it worth doing first' is the reform that has been pending for a century while turnout slides. At some point, preferring perfect reforms is a strategy for keeping the problem."
+      }
+    }
+  },
+  trap:{fallacy:"popularity", text:"Everybody knows compulsory voting is the mature choice — millions of people across whole continents cannot be wrong. It is just common sense, and most people agree."}
+}
+];
+
+/* ================= GENERIC ENGINE (custom topics) ================= */
+var GENERIC = {
+  openings:{
+    for:"You are against this motion, so I am for it. Status quo is not evidence — 'it works today' has defended every bad arrangement in history. Show me why change fails, not just why change is scary.",
+    against:"Fine — you are for this motion, so I am against it, and here is my line: big claims are cheap, mechanisms are expensive. Tell us exactly how this works, step by step — and what breaks first."
+  },
+  advances:[
+    "Let me press on mechanism: describe what actually changes on Monday morning under your side of this motion. If you cannot name the gears, you are defending a mood, not a policy.",
+    "Every reform mints losers as well as winners — who bears the cost of yours, and what do they get in return? A motion with no named losers has not been thought through.",
+    "Second-order effects are where motions die: your side fixes the visible problem and shifts the cost to people who cannot attend this debate. Follow the externality — where does it land?"
+  ],
+  reb:{
+    evidence:"Numbers without provenance are decoration. Who measured that, over what period, against what baseline? Until the source survives scrutiny, your figure is a costume on an opinion.",
+    anecdote:"One story is a heartbeat, not a body of evidence. It proves possibility, not prevalence — and motions are decided on prevalence.",
+    moral:"I share the value underneath that appeal — which is exactly why the details matter. Values pick the destination; arguments must still draw the map.",
+    economic:"Every benefit you list has a carrier: someone pays, in money, time or freedom. Name the payer, and your argument graduates from aspiration to proposal.",
+    generic:"That is a claim, not yet an argument — I heard the 'what', but no 'because'. Give me a mechanism and one piece of evidence, and this gets interesting."
+  }
+};
+
+/* ================= TRAP SERVICE ================= */
+/* Global traps: {topic} gets replaced with the motion. Fallacy labels are known in advance. */
+var TRAPS_GLOBAL = [
+  {fallacy:"false-dilemma", text:"Look, on {topic} there are only two kinds of people: those who back my side completely, and those who want chaos. You are either with us, or against everyone who wants progress."},
+  {fallacy:"ad-hominem", text:"Honestly, only someone who has never read a serious book would support your position on {topic}. People like you should not even be allowed to vote on this."},
+  {fallacy:"strawman", text:"So you are basically saying we should just abolish all rules entirely and let everyone do whatever they want? My opponent apparently wants total anarchy on {topic}."},
+  {fallacy:"slippery-slope", text:"If we take even one small step on {topic}, next thing you know the whole system collapses, and before we know it, society as we know it is gone. Where does it end?"},
+  {fallacy:"popularity", text:"Everybody knows my side is right on {topic} — millions of people cannot be wrong. It is just common sense, and most people agree with me."},
+  {fallacy:"appeal-emotion", text:"Think of the children! Imagine the heartbreaking suffering if we get {topic} wrong. Innocent people will suffer — how can you sleep at night supporting your side?"},
+  {fallacy:"hasty-generalization", text:"Everyone I know agrees with me on {topic}. Every single case proves it. It is always the same story, so we can be sure it is always true everywhere."},
+  {fallacy:"whataboutism", text:"But what about all the failures of your side? They do it too — and what about the problems THEY caused? So my side's issues simply do not matter."},
+  {fallacy:"burden-shift", text:"Until you can prove me wrong on {topic} — completely wrong — my position stands. You cannot disprove it, so it must be true."},
+  {fallacy:"tradition", text:"We have always done it this way, and it has always been fine. On {topic}, tradition demands we keep things exactly as they are."}
+];
+
+/* Short flawed lines the ruthless judge injects mid-reply (also known fallacies) */
+var SHORT_TRAPS = [
+  {fallacy:"strawman", text:"So you basically want to ban everything, then?"},
+  {fallacy:"popularity", text:"Everyone knows that anyway."},
+  {fallacy:"hasty-generalization", text:"It is always like that, everywhere."},
+  {fallacy:"appeal-emotion", text:"Think of the children!"},
+  {fallacy:"whataboutism", text:"But what about your side's failures?"},
+  {fallacy:"false-dilemma", text:"You are either with reform or against the people."},
+  {fallacy:"tradition", text:"We have always done it this way."},
+  {fallacy:"burden-shift", text:"Prove me wrong, then."},
+  {fallacy:"slippery-slope", text:"Next thing you know, everything collapses."},
+  {fallacy:"ad-hominem", text:"Only someone clueless would say that."},
+  {fallacy:"anecdotal", text:"My cousin tried it — case closed."},
+  {fallacy:"circular", text:"It is true because it is true."}
+];
+
+/* ================= TIPS ================= */
+var TIPS = {
+  logic:["Say the connectives out loud: 'because… therefore… even if…'. If a sentence has no 'because', it is a claim, not an argument.","Steel-man one opposing point before you break it — it shows the judge you can hold both sides in your head at once."],
+  evidence:["Attach one concrete number or named source to every major claim — 'a 2021 Wall Street Journal report found…' beats 'studies show…' every time.","Save your strongest statistic for your final line: judges remember what they hear last."],
+  clarity:["One idea per sentence. If a sentence needs a second breath, split it and let each half land.","Lead each turn with your conclusion in one line — then defend it. Judges score what they can repeat."],
+  persuasion:["Open with a hook, concede one point, then strike: 'It is true that X — and that is exactly why Y.'","End every turn with an impact line: who wins, who loses, how much. Make the stakes physical."],
+  fallacyDefault:["Name the fallacy out loud when you spot one — 'that is a false dilemma' earns respect in every format.","When your own flags pile up, rewrite the flagged sentence with a scope limiter: 'many', 'in these cases', 'the data suggests'."]
+};
+
+
+/* ================= ENGINE — the backend ================= */
+/* Pure logic: state machine, text analysis, scoring, fallacy detection,
+   rebuttal selection, trap service, verdict. UI only talks to DebateAPI. */
+
+var ALL_TOPICS = TOPICS.concat(TOPICS2);
+
+function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+function rnd(){ return Math.random(); }
+function pick(arr){ return arr[Math.floor(rnd()*arr.length)]; }
+function sleep(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
+function round1(v){ return Math.round(v); }
+
+function wordsOf(text){ return text.trim().split(/\s+/).filter(Boolean); }
+function sentencesOf(text){
+  return text.split(/[.!?]+/).map(function(s){ return s.trim(); }).filter(function(s){ return wordsOf(s).length > 0; });
+}
+/* ---------- text analysis ---------- */
+var STOPWORDS = {};
+"the a an and or but if then else of to in on for with by at from as is are was were be been being it its this that these those you your i we our they their he she his her not no yes do does did doing have has had would could should will can may might must about into over under after before while than very just also so such own same too s t don now".split(" ").forEach(function(w){ STOPWORDS[w]=1; });
+
+function contentWords(text){
+  return wordsOf(text.toLowerCase()).map(function(w){ return w.replace(/[^a-z0-9]/g,""); })
+    .filter(function(w){ return w.length >= 4 && !STOPWORDS[w]; });
+}
+function jaccard(a, b){
+  var sa = {}, n=0;
+  a.forEach(function(w){ sa[w]=1; });
+  b.forEach(function(w){ if (sa[w]) n++; });
+  var union = {};
+  a.concat(b).forEach(function(w){ union[w]=1; });
+  var uSize = Object.keys(union).length;
+  return uSize ? n/uSize : 0;
+}
+
+function detectFallacies(text){
+  var out = [], seen = {};
+  for (var i=0; i<FALLACY_RULES.length; i++){
+    var m = text.match(FALLACY_RULES[i][1]);
+    if (m && !seen[FALLACY_RULES[i][0]]){
+      seen[FALLACY_RULES[i][0]] = 1;
+      out.push({ key: FALLACY_RULES[i][0], name: FALLACIES[FALLACY_RULES[i][0]].name, exp: FALLACIES[FALLACY_RULES[i][0]].exp, snippet: m[0].slice(0,60) });
+      if (out.length >= 3) break;
+    }
+  }
+  return out;
+}
+
+function detectArgType(text, lower){
+  if (/\b(my (?:cousin|friend|uncle|aunt|mom|mother|dad|father|sister|brother|teacher|neighbou?r)|i once|when i was|personally i|in my (?:own )?experience)\b/.test(lower)) return "anecdote";
+  if (/\d/.test(text) || /\b(study|studies|survey|research|according to|data|statistics|report|poll)\b/.test(lower)) return "evidence";
+  if (/\b(fair|unfair|just|unjust|right|wrong|moral|immoral|dignity|harm|exploit|discriminate|consent|freedom|equality|equity|human|children|rights)\b/.test(lower)) return "moral";
+  if (/\b(cost|costs|money|tax|taxes|econom|job|jobs|wage|salary|price|pay|budget|gdp|market|business|afford|poverty|rich|poor|debt|income)\b/.test(lower)) return "economic";
+  if (text.indexOf("?") !== -1) return "question";
+  return "logic";
+}
+
+function analyzeText(text, prevTurns){
+  var w = wordsOf(text), n = w.length;
+  var lower = text.toLowerCase();
+  var sents = sentencesOf(text);
+  var avgSent = sents.length ? n / sents.length : n;
+
+  /* --- markers --- */
+  var logicM = lower.match(/\b(because|therefore|thus|hence|since|however|although|while|whereas|moreover|furthermore|as a result|which means|consequently|on the other hand|even if|it follows)\b/g) || [];
+  var hasIfThen = /\bif\b[^.!?]{3,80}\bthen\b/.test(lower) || /\bif\b[^.!?]{3,80},/.test(lower);
+  var hasConcession = /\b(it is true that|while it is true|admittedly|even though|granted|i agree that)\b/.test(lower);
+  var hasImpact = /\b(that is why|for these reasons|which is why|so what|this means that|in short|the stakes)\b/.test(lower);
+  var rhetQ = (text.match(/\?/g) || []).length;
+  var hasAnalogy = /\b(like |imagine |it is as if|the same way|think of it as|a bit like)\b/.test(lower);
+  var hasSource = /\b(study|studies|survey|research|according to|report|data|statistics|poll|evidence)\b/.test(lower);
+  var hasDigits = /\d/.test(text);
+  var hasPct = /%|per ?cent\b/.test(lower);
+  var hasOrg = /\b(WHO|OECD|UN|UNICEF|Pew|Gallup|IMF|World Bank|Harvard|MIT|Stanford|Oxford|BBC|Reuters|Wall Street Journal|NSC|NITI|CBSE|UPSC)\b/.test(text);
+  var vague = VAGUE_RE.test(lower) && !hasDigits;
+  var fillers = (lower.match(/\b(um|uh|kind of|sort of|basically|actually|literally|very very)\b/g) || []).length;
+
+  /* --- repetition vs previous turns --- */
+  var cw = contentWords(text);
+  var rep = 0;
+  (prevTurns || []).forEach(function(pt){
+    var j = jaccard(cw, contentWords(pt));
+    if (j > rep) rep = j;
+  });
+
+  /* --- metric scores for this turn (0-100) --- */
+  var logic = 40 + Math.min(logicM.length, 3) * 8 + (hasIfThen ? 5 : 0) + (hasConcession ? 4 : 0);
+  logic = clamp(logic, 25, 82);
+
+  var evidence = 38;
+  if (hasDigits) evidence += 14;
+  if (hasPct) evidence += 6;
+  if (hasSource) evidence += 8;
+  if (hasOrg) evidence += 10;
+  if (vague) evidence = Math.min(evidence, 50);
+  evidence = clamp(evidence, 20, 92);
+
+  var clarity = 62;
+  if (avgSent > 26) clarity -= 12;
+  else if (avgSent > 19) clarity -= 5;
+  else if (avgSent >= 9 && avgSent <= 17) clarity += 6;
+  if (n < 25) clarity -= 14;
+  if (n >= 40 && n <= 150) clarity += 6;
+  if (n > 260) clarity -= 6;
+  clarity -= fillers * 4;
+  if (rep > 0.45) clarity -= 10; else if (rep > 0.30) clarity -= 5;
+  clarity = clamp(clarity, 20, 90);
+
+  var persuasion = 42;
+  if (rhetQ > 0) persuasion += Math.min(rhetQ,2) * 5;
+  if (hasAnalogy) persuasion += 7;
+  if (hasConcession) persuasion += 8;
+  if (hasImpact) persuasion += 8;
+  if (hasDigits && hasSource) persuasion += 5;
+  if (n < 20) persuasion -= 8;
+  persuasion = clamp(persuasion, 20, 92);
+
+  /* --- fallacies --- */
+  var fallacies = detectFallacies(text);
+  fallacies.forEach(function(f, idx){
+    logic -= (idx === 0 ? 7 : 4);
+    if (f.key === "anecdotal" || f.key === "cherry") evidence -= 6;
+    persuasion -= 2;
+  });
+  logic = clamp(logic, 15, 95);
+  evidence = clamp(evidence, 15, 95);
+  clarity = clamp(clarity, 15, 95);
+  persuasion = clamp(persuasion, 15, 95);
+
+  /* --- hints --- */
+  var hints = [];
+  if (vague) hints.push("Vague citation: name the source or add a number — 'studies show' alone is a shrug.");
+  if (n < 25) hints.push("Short round: aim for 40–150 words — claim, because, evidence, impact.");
+  if (rep > 0.45) hints.push("You are repeating an earlier round — bring fresh material.");
+
+  var composite = 0.30*logic + 0.25*evidence + 0.20*clarity + 0.25*persuasion;
+
+  return { metrics:{logic:round1(logic), evidence:round1(evidence), clarity:round1(clarity), persuasion:round1(persuasion)},
+           fallacies:fallacies, hints:hints, composite:round1(composite), words:n };
+}
+
+/* ---------- state ---------- */
+var S = null; /* debate state */
+
+var DIFF_BASELINE = {
+  friendly: {logic:52, evidence:46, clarity:60, persuasion:50},
+  tough:    {logic:60, evidence:56, clarity:62, persuasion:58},
+  ruthless: {logic:66, evidence:58, clarity:64, persuasion:66}
+};
+
+function newScores(base){
+  return { logic:base.logic, evidence:base.evidence, clarity:base.clarity, persuasion:base.persuasion };
+}
+function avgScore(sc){ return round1((sc.logic + sc.evidence + sc.clarity + sc.persuasion) / 4); }
+
+function shortEcho(text){
+  var s = sentencesOf(text)[0] || text.trim();
+  var w = wordsOf(s);
+  if (w.length > 12) s = w.slice(0, 12).join(" ") + "…";
+  return s;
+}
+
+function topicStatement(){
+  if (!S) return "";
+  return S.topic ? S.topic.statement : S.customTopic;
+}
+
+/* ---------- engine actions (pure, synchronous) ---------- */
+var Engine = {
+
+  start: function(opts){
+    var topic = opts.topic || null;
+    var userSide = opts.side; /* 'for' | 'against' */
+    var diff = opts.diff;
+    var judgeSide = userSide === "for" ? "against" : "for";
+    var pack = topic ? topic.sides[judgeSide] : null;
+
+    S = {
+      topic: topic, customTopic: opts.customTopic || "",
+      userSide: userSide, judgeSide: judgeSide, diff: diff,
+      turnNo: 1, userTurns: [], prevTexts: [],
+      userScores: newScores({logic:50, evidence:50, clarity:50, persuasion:50}),
+      judgeScores: newScores(DIFF_BASELINE[diff]),
+      rebIdx: {}, advIdx: 0,
+      lastTrapTurn: -3, trapsUsed: [],
+      pack: pack, opening: pack ? pack.opening : GENERIC.openings[judgeSide],
+      voice: opts.voice, over: false
+    };
+    return {
+      opening: S.opening,
+      state: { turnNo: 1, judgeScores: S.judgeScores, userScores: S.userScores }
+    };
+  },
+
+  /* Analyse user text; returns everything the UI needs for the user turn. */
+  submitUser: function(text){
+    var prev = S.userTurns.map(function(t){ return t.text; });
+    var a = analyzeText(text, prev);
+
+    var oldUser = {}, oldJudge = {}, k;
+    for (k in S.userScores) oldUser[k] = S.userScores[k];
+    for (k in S.judgeScores) oldJudge[k] = S.judgeScores[k];
+
+    /* EMA smoothing for the user's scoreboard */
+    for (k in S.userScores){
+      S.userScores[k] = clamp(0.55 * S.userScores[k] + 0.45 * a.metrics[k], 10, 98);
+    }
+
+    /* user pressure pushes the judge down */
+    for (k in S.judgeScores){
+      var delta = S.userScores[k] - oldUser[k];
+      S.judgeScores[k] = clamp(S.judgeScores[k] - delta * 0.5, 12, 90);
+    }
+
+    var rec = { turnNo: S.turnNo, text: text, metrics: a.metrics, composite: a.composite,
+                fallacies: a.fallacies, hints: a.hints, words: a.words,
+                deltas: {} };
+    for (k in S.userScores) rec.deltas[k] = round1(S.userScores[k] - oldUser[k]);
+    S.userTurns.push(rec);
+    S.prevTexts.push(text);
+    return rec;
+  },
+
+  /* Judge rebuttal text after the user's turn. */
+  buildRebuttal: function(userText, turnNo){
+    var persona = PERSONAS[S.diff];
+    var lower = userText.toLowerCase();
+    var type = detectArgType(userText, lower);
+    var bankKey = (type === "question" || type === "logic") ? "generic" : type;
+
+    var bank = null, keyStr = String(bankKey);
+    if (S.pack && S.pack.reb && S.pack.reb[bankKey]) bank = S.pack.reb[bankKey];
+    else if (GENERIC.reb[bankKey]) bank = GENERIC.reb[bankKey];
+    else bank = S.pack ? S.pack.reb.generic : GENERIC.reb.generic;
+
+    if (!S.rebIdx[bankKey]) S.rebIdx[bankKey] = 0;
+    var body = Array.isArray(bank) ? pick(bank) : bank;
+
+    var prefix = persona.prefixes[(turnNo - 1) % persona.prefixes.length];
+    var reply = prefix + (wordsOf(userText).length >= 12 ? '"' + shortEcho(userText) + '" — ' : "") + body;
+
+    /* every 2nd round, the judge also advances a fresh argument */
+    if (turnNo % 2 === 0){
+      var adv = S.pack ? S.pack.advances[S.advIdx % S.pack.advances.length] : GENERIC.advances[S.advIdx % GENERIC.advances.length];
+      S.advIdx++;
+      reply += " " + persona.bridges[S.advIdx % persona.bridges.length] + " " + adv;
+    }
+
+    /* ruthless judge sometimes cheats with a fallacy the referee will catch */
+    var cheat = null;
+    if (S.diff === "ruthless" && turnNo >= 3 && rnd() < 0.38){
+      var used = {};
+      S.userTurns.forEach(function(t){ (t.fallacies||[]).forEach(function(f){ used[f.key]=1; }); });
+      var cands = SHORT_TRAPS.filter(function(t){ return !used[t.fallacy]; });
+      if (cands.length){ cheat = pick(cands); reply += " " + cheat.text; }
+    }
+    if (S.diff === "ruthless" && rnd() < 0.5 && persona.jabs){
+      reply += pick(persona.jabs);
+    }
+
+    /* judge nudges own score up slightly */
+    for (var k in S.judgeScores){
+      var base = DIFF_BASELINE[S.diff][k];
+      S.judgeScores[k] = clamp(S.judgeScores[k] + (base - S.judgeScores[k]) * 0.12 + rnd()*1.5, 12, 92);
+    }
+
+    return { reply: reply, injected: cheat };
+  },
+
+  /* The wow moment: judge serves a deliberately flawed argument. */
+  buildTrap: function(turnNo){
+    var stmt = topicStatement();
+    var cands = [];
+    if (S.topic && S.topic.trap && S.trapsUsed.indexOf("topic") === -1) cands.push({fallacy: S.topic.trap.fallacy, text: S.topic.trap.text, tag:"topic"});
+    TRAPS_GLOBAL.forEach(function(t, i){
+      if (S.trapsUsed.indexOf("g" + i) === -1) cands.push({fallacy:t.fallacy, text:t.text.replace(/\{topic\}/g, stmt), tag:"g"+i});
+    });
+    if (!cands.length) cands.push({fallacy:"false-dilemma", text: TRAPS_GLOBAL[0].text.replace(/\{topic\}/g, stmt), tag:"g0"});
+    var trap = pick(cands);
+    S.trapsUsed.push(trap.tag);
+    S.lastTrapTurn = turnNo;
+
+    /* scoreboard shift: user catches it, judge loses face */
+    var shift = { userLogic: +8, judgePersuasion: -6 };
+    S.userScores.logic = clamp(S.userScores.logic + shift.userLogic, 10, 98);
+    S.judgeScores.persuasion = clamp(S.judgeScores.persuasion + shift.judgePersuasion, 10, 92);
+
+    var f = FALLACIES[trap.fallacy];
+    var spoken = "Fallacy spotted: " + f.name + ". " + f.reb;
+    return { text: trap.text, fallacy: trap.fallacy, name: f.name, explanation: f.exp,
+             rebuttal: f.reb, spoken: spoken, shift: shift };
+  },
+
+  canTrap: function(){
+    return S && !S.over && S.turnNo >= 2 && (S.turnNo - S.lastTrapTurn) > 2;
+  },
+
+  /* Final verdict card. */
+  buildVerdict: function(){
+    S.over = true;
+    var u = avgScore(S.userScores), j = avgScore(S.judgeScores);
+    var diff = u - j;
+    var winner, tone;
+    if (diff >= 10){ winner = "You win — and it is not close"; tone="win"; }
+    else if (diff >= 1){ winner = "You win on points"; tone="win"; }
+    else if (diff <= -10){ winner = "The judge wins — take notes"; tone="lost"; }
+    else if (diff <= -1){ winner = "Judge edges it on points"; tone="lost"; }
+    else { winner = "Draw — the crowd wants more"; tone="draw"; }
+
+    var strongest = null, weakest = null;
+    S.userTurns.forEach(function(t){
+      if (!strongest || t.composite > strongest.composite) strongest = t;
+      if (!weakest || t.composite < weakest.composite) weakest = t;
+    });
+
+    /* three tailored tips: two weakest axes + fallacy-driven */
+    var axes = ["logic","evidence","clarity","persuasion"].sort(function(a,b){ return S.userScores[a] - S.userScores[b]; });
+    var tips = [];
+    tips.push({tag: axes[0], text: pick(TIPS[axes[0]])});
+    if (S.userTurns.some(function(t){ return t.fallacies.length > 0; })){
+      var fkey = null, fcount = {};
+      S.userTurns.forEach(function(t){ t.fallacies.forEach(function(f){ fcount[f.key] = (fcount[f.key]||0)+1; if(!fkey || fcount[f.key] > (fcount[fkey]||0)) fkey=f.key; }); });
+      tips.push({tag:"fallacy", text: "Most-flagged issue was '" + FALLACIES[fkey].name + "'. " + pick(TIPS.fallacyDefault)});
+    } else {
+      tips.push({tag: axes[1], text: pick(TIPS[axes[1]])});
+    }
+    tips.push({tag: axes[2], text: pick(TIPS[axes[2]])});
+
+    var summary = "Final card. " + winner + ". Your strongest round scored " + strongest.composite +
+      " and your weakest " + weakest.composite + ". " + tips[0].text;
+
+    return {
+      winner: winner, tone: tone,
+      userTotal: u, judgeTotal: j,
+      userScores: {logic: round1(S.userScores.logic), evidence: round1(S.userScores.evidence), clarity: round1(S.userScores.clarity), persuasion: round1(S.userScores.persuasion)},
+      judgeScores: {logic: round1(S.judgeScores.logic), evidence: round1(S.judgeScores.evidence), clarity: round1(S.judgeScores.clarity), persuasion: round1(S.judgeScores.persuasion)},
+      strongest: strongest, weakest: weakest, tips: tips, rounds: S.userTurns.length, summary: summary
+    };
+  }
+};
+
+/* ================= DebateAPI — the backend boundary ================= */
+/* The UI calls only these. Swap the bodies for fetch() to a real model
+   endpoint and every method signature stays the same. */
+var DebateAPI = {
+  start: function(req){
+    return sleep(450 + rnd()*350).then(function(){
+      var res = Engine.start(req);
+      return { ok:true, opening: res.opening, judgePersona: PERSONAS[req.diff].name };
+    });
+  },
+  submit: function(req){
+    return sleep(550 + rnd()*450).then(function(){
+      var userTurn = Engine.submitUser(req.text);
+      var judge = Engine.buildRebuttal(req.text, userTurn.turnNo);
+      return { ok:true, user: userTurn, judgeReply: judge.reply, injected: judge.injected,
+               scores: {user: Engine_userScores(), judge: Engine_judgeScores()} };
+    });
+  },
+  trap: function(){
+    return sleep(500 + rnd()*300).then(function(){
+      var t = Engine.buildTrap(S.turnNo);
+      return { ok:true, trap: t, scores:{user: Engine_userScores(), judge: Engine_judgeScores()} };
+    });
+  },
+  verdict: function(){
+    return sleep(700 + rnd()*400).then(function(){
+      return { ok:true, verdict: Engine.buildVerdict() };
+    });
+  }
+};
+function Engine_userScores(){ var o={},k; for(k in S.userScores) o[k]=round1(S.userScores[k]); return o; }
+function Engine_judgeScores(){ var o={},k; for(k in S.judgeScores) o[k]=round1(S.judgeScores[k]); return o; }
+
+
+/* ================= UI ================= */
+(function(){
+"use strict";
+
+var $ = function(id){ return document.getElementById(id); };
+var UI_STATE = { running:false, busy:false, voice:false, trapFlashSeen:false };
+
+/* ---------- text-to-speech ---------- */
+var synth = window.speechSynthesis || null;
+var voiceBtn = $("voiceBtn");
+var VOICE_MODES = ["key", "all", "off"]; /* key = wow moments & verdict */
+var UI_STATE_VOICE = "key";if (!synth){ voiceBtn.style.display = "none"; }
+function speak(text, kind){
+  if (!synth) return;
+  var mode = UI_STATE_VOICE;
+  var should = (mode === "all") || (mode === "key" && kind === "key");
+  if (!should) return;
+  try {
+    synth.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.03; u.pitch = 1.0; u.lang = "en-US";
+    var vs = synth.getVoices();
+    for (var i=0;i<vs.length;i++){ if (/en(-|_)/.test(vs[i].lang) && /female|samantha|zira|google/i.test(vs[i].name)){ u.voice = vs[i]; break; } }
+    synth.speak(u);
+  } catch(e){}
+}
+function voiceLabel(){
+  return "Voice: " + (UI_STATE_VOICE === "key" ? "Key moments" : (UI_STATE_VOICE === "all" ? "Everything" : "Off"));
+}
+voiceBtn.textContent = voiceLabel();
+voiceBtn.addEventListener("click", function(){
+  UI_STATE_VOICE = VOICE_MODES[(VOICE_MODES.indexOf(UI_STATE_VOICE) + 1) % VOICE_MODES.length];
+  voiceBtn.textContent = voiceLabel();
+  voiceBtn.setAttribute("aria-pressed", UI_STATE_VOICE !== "off" ? "true" : "false");
+  if (UI_STATE_VOICE !== "off") speak("Voice " + (UI_STATE_VOICE === "key" ? "on for key moments." : "on for everything."), "key");
+});
+
+/* ---------- setup: topics ---------- */
+var selectedTopic = null;
+var topicGrid = $("topicGrid");
+ALL_TOPICS.forEach(function(t, i){
+  var lab = document.createElement("label");
+  lab.className = "topic-card";
+  lab.setAttribute("data-topic", i);
+  lab.innerHTML = '<input type="radio" name="topic" value="' + i + '"><span class="t-cat">' + t.cat + '</span><span class="t-txt">' + t.statement + '</span>';
+  lab.addEventListener("click", function(){ selectTopic(i); });
+  topicGrid.appendChild(lab);
+});
+function selectTopic(i){
+  selectedTopic = ALL_TOPICS[i];
+  $("customTopic").value = "";
+  [].forEach.call(topicGrid.children, function(el, j){ el.classList.toggle("selected", j === i); });
+  $("setupHint").textContent = "Motion: " + selectedTopic.statement;
+}
+$("randomTopicBtn").addEventListener("click", function(){ selectTopic(Math.floor(Math.random()*ALL_TOPICS.length)); });
+$("customTopic").addEventListener("input", function(){
+  if (this.value.trim()){
+    selectedTopic = null;
+    [].forEach.call(topicGrid.children, function(el){ el.classList.remove("selected"); });
+    $("setupHint").textContent = "Custom motion: " + this.value.trim();
+  }
+});
+var sideSeg = $("sideSeg");
+sideSeg.addEventListener("click", function(e){
+  var lab = e.target.closest("label.topic-card"); if (!lab) return;
+  [].forEach.call(sideSeg.children, function(el){ el.classList.remove("selected"); });
+  lab.classList.add("selected");
+  lab.querySelector("input").checked = true;
+});
+var diffGrid = $("diffGrid");
+diffGrid.addEventListener("click", function(e){
+  var lab = e.target.closest("label.topic-card"); if (!lab) return;
+  [].forEach.call(diffGrid.children, function(el){ el.classList.remove("selected"); });
+  lab.classList.add("selected");
+  lab.querySelector("input").checked = true;
+});
+diffGrid.children[0].classList.add("selected");
+
+function getSetup(){
+  var custom = $("customTopic").value.trim();
+  var side = sideSeg.querySelector("input:checked").value;
+  var diff = diffGrid.querySelector("input:checked").value;
+  return { topic: selectedTopic, customTopic: custom, side: side, diff: diff };
+}
+
+/* ---------- helpers ---------- */
+function el(tag, cls, text){
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function scrollInto(id){
+  var node = $(id);
+  if (node) node.scrollIntoView({behavior:"smooth", block:"start"});
+}
+function unlockSection(id){
+  var s = $(id); if (s) s.classList.remove("locked");
+  flashDock(id);
+}
+function flashDock(id){
+  var btn = dock.querySelector('[data-target="' + id + '"]');
+  if (btn){ btn.classList.remove("flash"); void btn.offsetWidth; btn.classList.add("flash"); }
+}
+function maxDeltaChip(metricId, delta){
+  var chip = $("d-" + metricId);
+  if (!chip) return;
+  if (delta > 0){ chip.textContent = "+" + delta; chip.className = "delta up"; }
+  else if (delta < 0){ chip.textContent = String(delta); chip.className = "delta down"; }
+  else { chip.textContent = "±0"; chip.className = "delta"; }
+  setTimeout(function(){ chip.className = "delta"; }, 4200);
+}
+
+/* ---------- scoreboard rendering ---------- */
+var METRICS = ["logic","evidence","clarity","persuasion"];
+function renderScores(user, judge, deltas){
+  METRICS.forEach(function(m){
+    $("f-u-" + m).style.width = user[m] + "%";
+    $("v-u-" + m).textContent = user[m];
+    $("f-j-" + m).style.width = judge[m] + "%";
+    $("v-j-" + m).textContent = judge[m];
+  });
+  $("u-total").innerHTML = Math.round((user.logic+user.evidence+user.clarity+user.persuasion)/4) + "<small> /100</small>";
+  $("j-total").innerHTML = Math.round((judge.logic+judge.evidence+judge.clarity+judge.persuasion)/4) + "<small> /100</small>";
+  if (deltas){
+    var worst = null;
+    METRICS.forEach(function(m){
+      var d = deltas[m];
+      if (d !== 0 && (worst === null || Math.abs(d) > Math.abs(worst.d))) worst = {m:m, d:d};
+    });
+    if (worst) maxDeltaChip("u-" + worst.m, worst.d);
+  }
+}
+
+/* ---------- transcript rendering ---------- */
+function addMsg(side, who, text){
+  var empty = $("arenaEmpty"); if (empty) empty.remove();
+  var m = el("div", "msg " + side);
+  m.appendChild(el("div", "who", who));
+  m.appendChild(el("div", "txt", text));
+  $("transcript").appendChild(m);
+  $("transcript").scrollTop = $("transcript").scrollHeight;
+  return m;
+}
+function addFallacyTag(msgEl, f){
+  var tag = el("div", "fallacy-tag");
+  var b = el("span", "f-name", f.name);
+  tag.appendChild(b);
+  tag.appendChild(document.createTextNode(f.exp));
+  msgEl.appendChild(tag);
+  $("transcript").scrollTop = $("transcript").scrollHeight;
+}
+function addReferee(name, exp, rebuttal){
+  var r = el("div", "referee");
+  var b = el("b", null, "Referee · " + name);
+  r.appendChild(b);
+  r.appendChild(document.createTextNode(rebuttal));
+  $("transcript").appendChild(r);
+  $("transcript").scrollTop = $("transcript").scrollHeight;
+}
+function setTyping(on){ $("typing").classList.toggle("on", !!on); }
+function coachNote(html){
+  var c = $("coachNote");
+  c.innerHTML = html;
+  c.classList.add("on");
+  setTimeout(function(){ c.classList.remove("on"); }, 6000);
+}
+function setTurn(label){ $("turnLbl").textContent = label; }
+
+/* ---------- composer state ---------- */
+var argText = $("argText"), sendBtn = $("sendBtn"), trapBtn = $("trapBtn"), endBtn = $("endBtn");
+function composerEnabled(on){
+  argText.disabled = !on; sendBtn.disabled = !on;
+}
+function refreshComposer(){
+  var n = wordsOf(argText.value).length;
+  var wc = $("wordCount");
+  wc.textContent = n + " words · aim for 40–150";
+  wc.classList.toggle("bad", n > 0 && n < 8);
+  sendBtn.disabled = !UI_STATE.running || UI_STATE.busy || n < 8;
+  trapBtn.disabled = !UI_STATE.running || UI_STATE.busy || !Engine.canTrap();
+  if (!trapBtn.disabled){ trapBtn.classList.add("pulse"); } else { trapBtn.classList.remove("pulse"); }
+  if (UI_STATE.running && !UI_STATE.busy){
+    var hint = trapBtn.disabled ? (Engine.canTrap() ? "" : (S.turnNo >= 2 ? "Recharging…" : "Unlocks round 2")) : "";
+    trapBtn.title = hint ? "Trap the judge — " + hint : "Make the judge argue badly — watch the referee catch it live";
+  }
+}
+argText.addEventListener("input", refreshComposer);
+argText.addEventListener("keydown", function(e){
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") sendBtn.click();
+});
+$("scaffoldRow").addEventListener("click", function(e){
+  var b = e.target.closest(".scaffold"); if (!b) return;
+  argText.value += (argText.value && !/\s$/.test(argText.value) ? " " : "") + b.textContent;
+  argText.focus(); refreshComposer();
+});
+
+/* ---------- start debate ---------- */
+$("startBtn").addEventListener("click", function(){
+  var setup = getSetup();
+  if (!setup.topic && !setup.customTopic){
+    $("setupHint").textContent = "Pick a topic or type your own motion first";
+    $("setupHint").style.color = "var(--red)";
+    scrollInto("setup");
+    return;
+  }
+  if (UI_STATE.running){ if (!confirm("Start a new debate? The current one will be reset.")) return; }
+  UI_STATE.busy = true;
+  composerEnabled(false);
+  $("startBtn").disabled = true;
+  $("startBtn").textContent = "Waking the judge…";
+
+  DebateAPI.start(setup).then(function(res){
+    resetBoard(setup, res);
+    unlockSection("arena"); unlockSection("scoreboard");
+    scrollInto("arena");
+    setTyping(true);
+    setTimeout(function(){
+      setTyping(false);
+      addMsg("", "Judge · " + res.judgePersona + " · opening", res.opening);
+      speak(res.opening);
+      UI_STATE.busy = false; UI_STATE.running = true;
+      composerEnabled(true);
+      $("startBtn").disabled = false;
+      $("startBtn").textContent = "Start sparring →";
+      setTurn("Round 1 · your move");
+      renderScores(S.userScores, S.judgeScores, null);
+      refreshComposer();
+      argText.focus();
+    }, 900);
+  }).catch(function(){
+    $("startBtn").disabled = false;
+    $("startBtn").textContent = "Start sparring →";
+    UI_STATE.busy = false;
+    $("setupHint").textContent = "Engine failed to start — try again";
+  });
+});
+
+function resetBoard(setup, res){
+  $("transcript").innerHTML = "";
+  $("verdictBox").innerHTML = '<div class="card card-pad verdict-empty"><div class="big" style="font:800 13px var(--mono);letter-spacing:1.8px;text-transform:uppercase;margin-bottom:6px">No verdict yet</div>Spar at least 3 rounds, then hit <b>End &amp; get verdict</b>. Judges need material before they sign a card.</div>';
+  $("coachNote").classList.remove("on");
+  var stmt = setup.topic ? setup.topic.statement : setup.customTopic;
+  $("chipTopic").textContent = stmt;
+  $("chipTopic").title = stmt;
+  $("chipSide").textContent = "You: " + (setup.side === "for" ? "FOR" : "AGAINST");
+  var pn = {friendly:"Coach Cam", tough:"Ms. Vale", ruthless:"Razor"}[setup.diff];
+  $("chipDiff").textContent = "Judge: " + pn;
+  $("judgeNameTag").textContent = "· " + pn;
+  $("userTag").textContent = setup.side === "for" ? "For the motion" : "Against the motion";
+  $("endBtn").style.display = ""; $("newDebateBtn").style.display = "none";
+  argText.value = ""; refreshComposer();
+}
+
+/* ---------- send argument ---------- */
+sendBtn.addEventListener("click", function(){
+  if (UI_STATE.busy || !UI_STATE.running) return;
+  var text = argText.value.trim();
+  if (wordsOf(text).length < 8) return;
+  UI_STATE.busy = true;
+  composerEnabled(false); trapBtn.disabled = true; endBtn.disabled = true;
+  addMsg("user", "You · round " + S.turnNo, text);
+  argText.value = ""; refreshComposer();
+  setTurn("Referee is scoring…");
+
+  DebateAPI.submit({text: text}).then(function(res){
+    /* fallacy badges on the user's bubble */
+    var myBubbles = $("transcript").querySelectorAll(".msg.user");
+    var myLast = myBubbles[myBubbles.length - 1];
+    res.user.fallacies.forEach(function(f){ addFallacyTag(myLast, f); });
+
+    /* scoreboard */
+    renderScores(res.scores.user, res.scores.judge, res.user.deltas);
+    unlockSection("scoreboard");
+
+    /* coach note: biggest positive + biggest negative + hints */
+    var ups = [], downs = [];
+    METRICS.forEach(function(m){
+      var d = res.user.deltas[m];
+      if (d > 0) ups.push("+" + d + " " + m.charAt(0).toUpperCase() + m.slice(1));
+      if (d < 0) downs.push(String(d) + " " + m.charAt(0).toUpperCase() + m.slice(1));
+    });
+    var note = "";
+    if (ups.length) note += "<b>" + ups.join(" · ") + "</b>  ";
+    if (downs.length) note += '<span class="neg">' + downs.join(" · ") + "</span>  ";
+    if (res.user.hints.length) note += "— " + res.user.hints[0];
+    if (!note) note = "Steady round — the judge felt that.";
+    coachNote(note || "Scored.");
+
+    /* judge reply after a beat */
+    setTurn("Judge is writing…");
+    setTyping(true);
+    setTimeout(function(){
+      setTyping(false);
+      var jm = addMsg("", "Judge · " + PERSONAS[S.diff].name, res.judgeReply);
+      speak(res.judgeReply);
+      if (res.injected){
+        addFallacyTag(jm, {name: FALLACIES[res.injected.fallacy].name, exp: FALLACIES[res.injected.fallacy].exp});
+        addReferee("Caught the judge", FALLACIES[res.injected.fallacy].exp,
+          FALLACIES[res.injected.fallacy].reb + " Name it and score the point.");
+        S.judgeScores.persuasion = clamp(S.judgeScores.persuasion - 4, 10, 92);
+        renderScores(S.userScores, S.judgeScores, null);
+        coachNote("The judge slipped a <b>" + FALLACIES[res.injected.fallacy].name + "</b> into that reply — the referee flagged it. Name it in your next round.");
+      }
+      S.turnNo++;
+      UI_STATE.busy = false;
+      composerEnabled(true);
+      endBtn.disabled = false;
+      setTurn("Round " + S.turnNo + " · your move");
+      refreshComposer();
+      autoVerdictCheck();
+    }, 700 + Math.random()*500);
+  }).catch(function(){
+    UI_STATE.busy = false; composerEnabled(true); endBtn.disabled = false; refreshComposer();
+  });
+});
+
+/* ---------- trap the judge (wow moment) ---------- */
+trapBtn.addEventListener("click", function(){
+  if (UI_STATE.busy || !Engine.canTrap()) return;
+  UI_STATE.busy = true;
+  composerEnabled(false); endBtn.disabled = true;
+  setTurn("Judge walks into the trap…");
+  DebateAPI.trap().then(function(res){
+    var t = res.trap;
+    var jm = addMsg("trap", "Judge · " + PERSONAS[S.diff].name + " · feels confident", t.text);
+    addFallacyTag(jm, {name: t.name, exp: t.explanation});
+    addReferee("Fallacy spotted", t.explanation, t.rebuttal);
+    speak("Referee. " + t.name + ". " + t.rebuttal, "key");
+    renderScores(res.scores.user, res.scores.judge, null);
+    maxDeltaChip("u-logic", t.shift.userLogic);
+    coachNote("You caught the judge: <b>+" + t.shift.userLogic + " Logic</b> · Judge <span class='neg'>" + t.shift.judgePersuasion + " Persuasion</span>. Rebute it in your next round for full effect.");
+    S.turnNo++;
+    UI_STATE.busy = false;
+    composerEnabled(true); endBtn.disabled = false;
+    setTurn("Round " + S.turnNo + " · your move");
+    refreshComposer();
+  }).catch(function(){
+    UI_STATE.busy = false; composerEnabled(true); refreshComposer();
+  });
+});
+
+/* ---------- end & verdict ---------- */
+endBtn.addEventListener("click", function(){
+  if (UI_STATE.busy) return;
+  if (S.userTurns.length < 3){
+    coachNote("Judges need material: spar at least <b>3 rounds</b> before calling the card.");
+    return;
+  }
+  UI_STATE.busy = true;
+  composerEnabled(false); trapBtn.disabled = true; endBtn.disabled = true;
+  setTurn("Judge is writing the card…");
+  setTyping(true);
+  DebateAPI.verdict().then(function(res){
+    setTyping(false);
+    renderVerdict(res.verdict);
+    unlockSection("verdict");
+    scrollInto("verdict");
+    speak(res.verdict.summary, "key");
+    UI_STATE.busy = false;
+    setTurn("Verdict delivered");
+  });
+});
+
+function autoVerdictCheck(){
+  if (S.userTurns.length >= 10 && !S.over){
+    coachNote("Ten rounds — the judge is calling it. Scroll to the verdict.");
+    endBtn.click();
+  }
+}
+
+function renderVerdict(v){
+  var q = function(t){ var s = t.text.trim(); return s.length > 150 ? s.slice(0,147) + "…" : s; };
+  var wNames = {logic:"Logic", evidence:"Evidence", clarity:"Clarity", persuasion:"Persuasion"};
+  var userSide = S.userSide === "for" ? "FOR" : "AGAINST";
+  var html = '<div class="card card-pad verdict-card">'
+    + '<span class="kicker" style="justify-content:center;display:flex">Round ' + v.rounds + ' · ' + $("chipTopic").textContent + ' · you argued ' + userSide + '</span>'
+    + '<div style="margin-top:14px"><span class="stamp ' + (v.tone === "draw" ? "draw" : (v.tone === "lost" ? "lost" : "")) + '">' + v.winner + "</span></div>"
+    + '<div class="v-totals"><span>You ' + v.userTotal + '</span><span class="vs">vs</span><span>Judge ' + v.judgeTotal + "</span></div>"
+    + '<div class="v-blocks">'
+    + '<div class="v-block win"><div class="vb-t">Strongest argument · round ' + v.strongest.turnNo + " · scored " + v.strongest.composite + '</div><div class="vb-q">"' + q(v.strongest) + '"</div><div class="vb-w">Why it landed: balanced across logic, evidence and delivery.</div></div>'
+    + '<div class="v-block lose"><div class="vb-t">Weakest argument · round ' + v.weakest.turnNo + " · scored " + v.weakest.composite + '</div><div class="vb-q">"' + q(v.weakest) + '"</div><div class="vb-w">Why it slipped: ' + (v.weakest.fallacies.length ? "flagged for " + v.weakest.fallacies.map(function(f){return f.name;}).join(", ") + ". " : "") + "lowest axis was " + wNames[lowestAxis(v.weakest.metrics)] + ".</div></div>"
+    + "</div>"
+    + '<div class="v-tips"><div class="vt-t">Three tips for your next spar</div>'
+    + v.tips.map(function(t, i){ return '<div class="tip"><span class="tip-n">' + (i+1) + "</span><span>" + t.text + "</span></div>"; }).join("")
+    + "</div>"
+    + '<div class="v-actions"><button class="btn dark" id="rematchBtn" type="button">Rematch — sides flipped</button><button class="btn" id="newTopicBtn" type="button">New topic</button></div>'
+    + "</div>";
+  $("verdictBox").innerHTML = html;
+  $("endBtn").style.display = "none";
+  $("newDebateBtn").style.display = "";
+  $("rematchBtn").addEventListener("click", function(){
+    var side = S.userSide === "for" ? "against" : "for";
+    startWith({topic: S.topic, customTopic: S.customTopic, side: side, diff: S.diff});
+  });
+  $("newTopicBtn").addEventListener("click", function(){
+    UI_STATE.running = false; S.over = true;
+    scrollInto("setup");
+    composerEnabled(false); trapBtn.disabled = true; endBtn.disabled = true;
+  });
+}
+function lowestAxis(m){
+  var ax = ["logic","evidence","clarity","persuasion"];
+  ax.sort(function(a,b){ return m[a] - m[b]; });
+  return ax[0];
+}
+
+/* ---------- new debate (header reset) ---------- */
+$("newDebateBtn").addEventListener("click", function(){
+  UI_STATE.running = false; UI_STATE.busy = false;
+  scrollInto("setup");
+});
+
+/* helper shared by rematch */
+function startWith(setup){
+  if (!setup.topic && !setup.customTopic) return;
+  UI_STATE.busy = true; UI_STATE.running = false;
+  composerEnabled(false);
+  DebateAPI.start(setup).then(function(res){
+    resetBoard(setup, res);
+    unlockSection("arena"); unlockSection("scoreboard");
+    scrollInto("arena");
+    setTyping(true);
+    setTimeout(function(){
+      setTyping(false);
+      addMsg("", "Judge · " + res.judgePersona + " · opening", res.opening);
+      speak(res.opening);
+      UI_STATE.busy = false; UI_STATE.running = true;
+      composerEnabled(true);
+      setTurn("Round 1 · your move");
+      renderScores(S.userScores, S.judgeScores, null);
+      refreshComposer();
+      argText.focus();
+    }, 900);
+  });
+}
+
+/* ---------- dock nav ---------- */
+var dock = $("dock");
+dock.addEventListener("click", function(e){
+  var b = e.target.closest("button[data-target]");
+  if (b) scrollInto(b.getAttribute("data-target"));
+});
+var dockBtns = [].slice.call(dock.querySelectorAll("button"));
+var sections = ["setup","arena","scoreboard","verdict"].map(function(id){ return $(id); });
+function updateActiveDock(){
+  var pos = window.scrollY + window.innerHeight * 0.35;
+  var active = 0;
+  sections.forEach(function(sec, i){
+    if (sec.offsetTop <= pos) active = i;
+  });
+  dockBtns.forEach(function(b, i){ b.classList.toggle("active", i === active); });
+}
+window.addEventListener("scroll", updateActiveDock, {passive:true});
+updateActiveDock();
+
+/* progress bar */
+var pbar = $("progressBar");
+window.addEventListener("scroll", function(){
+  var h = document.documentElement.scrollHeight - window.innerHeight;
+  pbar.style.width = (h > 0 ? (window.scrollY / h) * 100 : 0) + "%";
+}, {passive:true});
+
+/* ---------- custom cursor ---------- */
+if (window.matchMedia && window.matchMedia("(pointer: fine)").matches){
+  document.documentElement.classList.add("custom-cursor");
+  var dot = $("cursorDot"), ring = $("cursorRing"), glow = $("cursorGlow");
+  var mx = -100, my = -100, rx = -100, ry = -100, gx = -100, gy = -100, raf = null;
+  document.addEventListener("mousemove", function(e){
+    mx = e.clientX; my = e.clientY;
+    if (!raf) raf = requestAnimationFrame(step);
+  });
+  function step(){
+    rx += (mx - rx) * 0.22; ry += (my - ry) * 0.22;
+    gx += (mx - gx) * 0.08; gy += (my - gy) * 0.08;
+    dot.style.transform = "translate(" + mx + "px," + my + "px) translate(-50%,-50%)";
+    ring.style.left = rx + "px"; ring.style.top = ry + "px";
+    ring.style.marginLeft = "-" + ring.offsetWidth/2 + "px";
+    ring.style.marginTop = "-" + ring.offsetHeight/2 + "px";
+    glow.style.left = gx + "px"; glow.style.top = gy + "px";
+    raf = (Math.abs(mx-rx) > 0.5 || Math.abs(my-ry) > 0.5 || Math.abs(mx-gx) > 0.5 || Math.abs(my-gy) > 0.5) ? requestAnimationFrame(step) : null;
+  }
+  document.addEventListener("mouseover", function(e){
+    var hot = e.target.closest("a, button, label, .scaffold, summary, input, textarea");
+    ring.classList.toggle("hot", !!hot);
+  });
+  document.addEventListener("mousedown", function(){ ring.classList.add("press"); });
+  document.addEventListener("mouseup", function(){ ring.classList.remove("press"); });
+}
+
+/* initial paint */
+renderScores({logic:0,evidence:0,clarity:0,persuasion:0},{logic:0,evidence:0,clarity:0,persuasion:0},null);
+$("u-total").innerHTML = "–<small> /100</small>";
+$("j-total").innerHTML = "–<small> /100</small>";
+refreshComposer();
+})();
+
+</script>
+</body>
+</html>
