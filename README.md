@@ -4,19 +4,6 @@
 
 **Pick a topic. Pick a side. Spar with a judge that rebuts you, scores you live, flags your fallacies — and occasionally cheats so you can catch it.**
 
-![static single file](https://img.shields.io/badge/static-single_file-4F46E5) ![no dependencies](https://img.shields.io/badge/dependencies-0-141413) ![no build step](https://img.shields.io/badge/build-none-D8F34E) ![vanilla](https://img.shields.io/badge/vanilla-JS_%2B_CSS-4F46E5)
-
-*Screenshots — the trap moment, the live scoreboard, and the final verdict card:*
-
-| The wow moment | Verdict card |
-| --- | --- |
-| ![The judge walks into a trap and the referee flags the fallacy live](docs/screenshot-trap.png) | ![Final verdict card with winner, strongest and weakest rounds, and three tips](docs/screenshot-verdict.png) |
-
-![Setup panel — six topic cards, side picker, three judge moods, one big start button](docs/screenshot-setup.png)
-
-</div>
-
----
 
 ## Why this exists
 
